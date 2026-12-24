@@ -258,4 +258,64 @@ export class ChristmasAudio {
     const bells = [NOTE_FREQ.G5, NOTE_FREQ.B5, NOTE_FREQ.D6, NOTE_FREQ.G6];
     bells.forEach((f, i) => this.playNote(f, 0.048, 1.1, i * 0.065 + Math.random() * 0.02));
   }
+
+  // Crisp playful brass jingle bell chime when ringing a hanging bell
+  playJingleBell() {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const freqs = [1567.98, 2093.0, 2637.02, 3135.96, 3951.07];
+    freqs.forEach((f, i) => {
+      const osc = this.ctx.createOscillator();
+      osc.type = i % 2 === 0 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(f + (Math.random() - 0.5) * 14, now);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.085 / (1 + i * 0.45), now + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.95 + i * 0.08);
+      osc.connect(g);
+      g.connect(this.master);
+      g.connect(this.delay);
+      osc.start(now);
+      osc.stop(now + 1.25);
+    });
+  }
+
+  // Playful snap & falling pop when knocking an apple off the branch
+  playAppleDrop() {
+    if (!this.enabled || !this.ctx) return;
+    this.playNote(NOTE_FREQ.E5, 0.08, 0.35);
+    this.playNote(NOTE_FREQ.C5, 0.065, 0.32, 0.07);
+  }
+
+  // Soft wooden/snow thud bounce when an apple hits the ground
+  playAppleBounce() {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(195, now);
+    osc.frequency.exponentialRampToValueAtTime(88, now + 0.11);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.11, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    osc.connect(g);
+    g.connect(this.master);
+    osc.start(now);
+    osc.stop(now + 0.14);
+  }
+
+  // Delicate crystalline bulb toggle click/ping
+  playBulbClick(isOn = true) {
+    if (!this.enabled || !this.ctx) return;
+    this.playNote(isOn ? NOTE_FREQ.A5 : NOTE_FREQ.D5, 0.07, 0.65);
+    if (isOn) this.playNote(NOTE_FREQ.E6, 0.045, 0.75, 0.04);
+  }
+
+  // Light playful xylophone ping when spinning a candy cane
+  playCandySpin() {
+    if (!this.enabled || !this.ctx) return;
+    [NOTE_FREQ.G5, NOTE_FREQ.B5, NOTE_FREQ.D6, NOTE_FREQ.G6].forEach((f, i) => {
+      this.playNote(f, 0.055, 0.48, i * 0.042);
+    });
+  }
 }

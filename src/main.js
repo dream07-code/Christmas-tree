@@ -32,8 +32,8 @@ const modeButtons = Array.from(document.querySelectorAll('.dock-btn[data-mode]')
 const swatchButtons = Array.from(document.querySelectorAll('.swatch[data-theme]'));
 
 const SCENE_HINTS = {
-  tree: '点击礼物拆祝福 · 点击树顶星降星雨 · 点击树身点亮光波 · 双击夜空放烟花',
-  realistic: '点击雪杉轻摇落雪 · 点击礼物拆祝福 · 点击星星点亮全树 · 双击夜空放烟花',
+  tree: '点苹果碰落弹跳 · 点铃铛响叮当 · 点灯泡换色 · 点糖果旋转 · 点礼盒拆祝福',
+  realistic: '点苹果碰落 · 点铃铛响铃 · 点灯泡换色 · 点糖果旋转 · 点雪杉摇落初雪',
   galaxy: '点击星云引爆超新星 · 移动鼠标拖出星尘 · 点击核心星发脉冲 · 双击夜空放烟花',
   spiral: '点击旋涡加速升腾 · 移动鼠标留星轨 · 点击核心星降星雨 · 双击夜空放烟花',
 };
@@ -163,6 +163,25 @@ const treeScene = new ChristmasTreeScene(canvas, {
     audio.playPulseBurst();
     if (mode === 'galaxy') showToast('✦ 超新星脉冲已绽放', 2000);
     else if (mode === 'spiral') showToast('✦ 星光旋涡正在加速升腾', 2000);
+  },
+  onAppleDrop() {
+    audio.playAppleDrop();
+    showToast('🍎 碰掉一颗平安果 · 祝你平平安安', 2600);
+  },
+  onAppleBounce() {
+    audio.playAppleBounce();
+  },
+  onBellRing() {
+    audio.playJingleBell();
+    showToast('🔔 叮叮当！圣诞铃铛为你奏响好运', 2400);
+  },
+  onBulbClick(name, isOn) {
+    audio.playBulbClick(isOn);
+    showToast(isOn ? `💡 彩灯切换为「${name}」` : '💡 已轻轻关掉这颗小灯', 1800);
+  },
+  onCandySpin() {
+    audio.playCandySpin();
+    showToast('🍬 转动拐杖糖，甜甜蜜蜜一整年', 2200);
   },
 });
 

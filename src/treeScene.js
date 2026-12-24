@@ -6,6 +6,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { THEMES } from './themes.js';
 import { RealisticChristmasTree, createHolidayEnvironment } from './realisticTree.js';
+import { InteractiveTreeParts } from './treeParts.js';
 import {
   SKY_VERTEX_SHADER,
   SKY_FRAGMENT_SHADER,
@@ -192,6 +193,7 @@ export class ChristmasTreeScene {
     this._initCrownFountain();
     this._initGiftBoxes();
     this._initRealisticTree();
+    this._initTreeParts();
     this._initSnow();
     this._initFireworks();
     this._initHitTarget();
@@ -1016,6 +1018,17 @@ export class ChristmasTreeScene {
     this.isRealistic = false;
   }
 
+  _initTreeParts() {
+    this.treeParts = new InteractiveTreeParts({
+      onAppleDrop: () => this.callbacks.onAppleDrop && this.callbacks.onAppleDrop(),
+      onAppleBounce: () => this.callbacks.onAppleBounce && this.callbacks.onAppleBounce(),
+      onBellRing: () => this.callbacks.onBellRing && this.callbacks.onBellRing(),
+      onBulbClick: (name, isOn) => this.callbacks.onBulbClick && this.callbacks.onBulbClick(name, isOn),
+      onCandySpin: () => this.callbacks.onCandySpin && this.callbacks.onCandySpin(),
+    });
+    this.scene.add(this.treeParts.group);
+  }
+
   _initSnow() {
     const count = 1350;
     const pos = new Float32Array(count * 3);
@@ -1378,6 +1391,8 @@ export class ChristmasTreeScene {
     this.mirrorFloor.visible = showParticles;
     this.baseHalo.visible = showParticles;
     this.realisticTree.group.visible = this.isRealistic;
+    this.treeParts.group.visible = nextMode === 'tree' || nextMode === 'realistic';
+    this.treeParts.setHovered(null);
 
     // Subtle photographic bloom & brighter fill in Realistic mode
     if (this.isRealistic) {
@@ -1560,18 +1575,27 @@ export class ChristmasTreeScene {
       const r = 0.6 + Math.random() * 2.9;
       const y = 1.8 + Math.random() * 6.0;
       const col = i % 5 === 0 ? warmCol : snowCol;
-      this._spawnSpark(
-        Math.cos(a) * r + (base.x * 0.15),
-        y,
-        Math.sin(a) * r + (base.z * 0.15),
-        (Math.random() - 0.5) * 1.1 + Math.cos(a) * 0.6,
-        -0.4 + Math.random() * 0.9,
-        (Math.random() - 0.5) * 1.1 + Math.sin(a) * 0.6,
-        col,
-        2.8 + Math.random() * 2.4,
-        1.9 + Math.random() * 1.2,
-        1.45
-      );
+    this._spawnSpark(
+      Math.cos(a) * r + (base.x * 0.15),
+      y,
+      Math.sin(a) * r + (base.z * 0.15),
+      (Math.random() - 0.5) * 1.1 + Math.cos(a) * 0.6,
+      -0.4 + Math.random() * 0.9,
+      (Math.random() - 0.5) * 1.1 + Math.sin(a) * 0.6,
+      col,
+      2.8 + Math.random() * 2.4,
+      1.9 + Math.random() * 1.2,
+      1.45
+    );
+  }
+
+    // Also gently jingle hanging bells when shaking the spruce!
+    if (this.treeParts) {
+      for (const item of this.treeParts.items) {
+        if (item.type === 'bell') {
+          item.swingVel += (Math.random() - 0.5) * 5.2;
+        }
+      }
     }
 
     if (this.callbacks.onSnowShake) this.callbacks.onSnowShake();
@@ -1709,6 +1733,17 @@ export class ChristmasTreeScene {
       if (this.hasInteracted && !this.isRealistic) {
         this._spawnCursorTrail(nx, -ny);
       }
+
+      // Highlight clickable hanging ornaments (apple / bell / bulb / candy cane) on hover
+      if (this.treeParts && this.treeParts.group.visible) {
+        this.raycaster.setFromCamera(new THREE.Vector2(nx, -ny), this.camera);
+        const hits = this.raycaster.intersectObjects(this.treeParts.getInteractiveMeshes(), true);
+        const partItem = hits.length > 0 ? hits[0].object.userData.partItem : null;
+        this.treeParts.setHovered(partItem);
+        this.canvas.style.cursor = partItem ? 'pointer' : 'grab';
+      } else {
+        this.canvas.style.cursor = 'grab';
+      }
     };
 
     this._onPointerUp = (e) => {
@@ -1723,6 +1758,18 @@ export class ChristmasTreeScene {
       this.lastTapTime = now;
 
       this.raycaster.setFromCamera(this.pointerNDC, this.camera);
+
+      // 0) Interactive hanging ornaments: apples, bells, bulbs & candy canes!
+      if (this.treeParts && this.treeParts.group.visible) {
+        const partHits = this.raycaster.intersectObjects(this.treeParts.getInteractiveMeshes(), true);
+        if (partHits.length > 0 && partHits[0].object.userData.partItem) {
+          this.treeParts.interact(
+            partHits[0].object.userData.partItem,
+            (x, y, z, vx, vy, vz, col, sz, life, g) => this._spawnSpark(x, y, z, vx, vy, vz, col, sz, life, g)
+          );
+          return;
+        }
+      }
 
       // 1) Click the top Bethlehem star → Crown blessing starlight shower!
       const starDist = this.raycaster.ray.distanceToPoint(this.starGroup.position);
@@ -2206,6 +2253,15 @@ export class ChristmasTreeScene {
       this.fwGeo.attributes.aLife.needsUpdate = true;
       this.fwGeo.attributes.aColor.needsUpdate = true;
       this.fwGeo.attributes.aSize.needsUpdate = true;
+    }
+
+    if (this.treeParts) {
+      this.treeParts.update(
+        dt,
+        t,
+        this.isRealistic ? 0.08 : 0.02,
+        (x, y, z, vx, vy, vz, col, sz, life, g) => this._spawnSpark(x, y, z, vx, vy, vz, col, sz, life, g)
+      );
     }
 
     // Resume gentle auto-rotation smoothly after user idles for 4.5s
