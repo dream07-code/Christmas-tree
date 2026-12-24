@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Merry Christmas · 星光圣诞树</title>
+    <meta name="description" content="一棵可交互的 3D 粒子星光圣诞树 · 拖拽旋转、星云绽放、放飞心愿、烟花盛典" />
+    <meta name="theme-color" content="#050811" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Noto+Serif+SC:wght@300;400;500&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <canvas id="scene-canvas"></canvas>
+
+    <!-- Delicate loading overlay -->
+    <div id="loader" class="loader" aria-hidden="true">
+      <div class="loader-star">
+        <span class="loader-ray r1"></span>
+        <span class="loader-ray r2"></span>
+        <span class="loader-core"></span>
+      </div>
+      <p class="loader-text">正在点亮圣诞星光…</p>
+    </div>
+
+    <!-- Subtle editorial vignette overlay -->
+    <div class="vignette" aria-hidden="true"></div>
+
+    <!-- Top header -->
+    <header class="hud-top">
+      <div class="title-block">
+        <h1 class="title-en">Merry Christmas</h1>
+        <p class="title-sub" id="greeting-sub">平安夜 · 星光为你而亮</p>
+        <p class="wish-counter hidden" id="wish-counter"></p>
+      </div>
+
+      <div class="top-actions" role="toolbar" aria-label="快捷操作">
+        <button id="btn-audio" class="icon-pill" title="开启音乐盒" aria-label="切换背景音乐" aria-pressed="false">
+          <svg class="icon-svg icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 5L6 9H2v6h4l5 4V5z" />
+            <line x1="23" y1="9" x2="17" y2="15" />
+            <line x1="17" y1="9" x2="23" y2="15" />
+          </svg>
+          <svg class="icon-svg icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 5L6 9H2v6h4l5 4V5z" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+          </svg>
+        </button>
+
+        <button id="btn-card" class="icon-pill" title="保存圣诞贺卡" aria-label="保存圣诞贺卡">
+          <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+            <circle cx="12" cy="13" r="4" />
+          </svg>
+        </button>
+
+        <button id="btn-fullscreen" class="icon-pill" title="全屏欣赏" aria-label="切换全屏">
+          <svg class="icon-svg icon-fs-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 3 21 3 21 9" />
+            <polyline points="9 21 3 21 3 15" />
+            <line x1="21" y1="3" x2="14" y2="10" />
+            <line x1="3" y1="21" x2="10" y2="14" />
+          </svg>
+          <svg class="icon-svg icon-fs-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="4 14 10 14 10 20" />
+            <polyline points="20 10 14 10 14 4" />
+            <line x1="14" y1="10" x2="21" y2="3" />
+            <line x1="3" y1="21" x2="10" y2="14" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Floating wish toast / orbit preview -->
+    <div id="wish-toast" class="wish-toast" role="status" aria-live="polite"></div>
+
+    <!-- Bottom floating glass dock -->
+    <div class="hud-bottom">
+      <p id="gesture-hint" class="gesture-hint">拖拽旋转 · 滚轮缩放 · 点击树身点亮光波 · 双击夜空放烟花</p>
+
+      <nav class="control-dock" aria-label="圣诞树互动控制">
+        <!-- Shape morph modes -->
+        <div class="dock-group mode-group" role="group" aria-label="形态切换">
+          <button class="dock-btn active" data-mode="tree">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2L7 9h3l-4 6h4l-3 5h10l-3-5h4l-4-6h3L12 2z" />
+              <line x1="12" y1="20" x2="12" y2="23" />
+            </svg>
+            <span>圣诞树</span>
+          </button>
+          <button class="dock-btn" data-mode="galaxy">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="2.5" />
+              <ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(-24 12 12)" />
+              <ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(36 12 12)" />
+            </svg>
+            <span>星云</span>
+          </button>
+          <button class="dock-btn" data-mode="spiral">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 21c-3-1-5-3-5-5s4-3 5-5-4-3-5-5c0-2 2-3.5 5-3.5s5 1.5 5 3.5c-1 2-5 3-5 5s4 3 5 5-2 4-5 5z" />
+            </svg>
+            <span>旋涡</span>
+          </button>
+        </div>
+
+        <span class="dock-divider" aria-hidden="true"></span>
+
+        <!-- Theme color swatches -->
+        <div class="dock-group swatch-group" role="group" aria-label="配色主题">
+          <button class="swatch active" data-theme="champagne" title="流金星夜" aria-label="流金星夜配色" style="--sw-a: #ffe4a3; --sw-b: #1e7f5c;"></button>
+          <button class="swatch" data-theme="aurora" title="极光冰蓝" aria-label="极光冰蓝配色" style="--sw-a: #b8f6ff; --sw-b: #2b6cb0;"></button>
+          <button class="swatch" data-theme="crimson" title="绯红冬夜" aria-label="绯红冬夜配色" style="--sw-a: #ffcf82; --sw-b: #b8293d;"></button>
+          <button class="swatch" data-theme="prism" title="星云幻彩" aria-label="星云幻彩配色" style="--sw-a: #f7b8e6; --sw-b: #5ee7ff;"></button>
+        </div>
+
+        <span class="dock-divider" aria-hidden="true"></span>
+
+        <!-- Action triggers -->
+        <div class="dock-group action-group">
+          <button id="btn-wish" class="dock-btn accent-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2z" />
+            </svg>
+            <span>心愿</span>
+          </button>
+          <button id="btn-firework" class="dock-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
+              <circle cx="12" cy="12" r="2" />
+            </svg>
+            <span>烟花</span>
+          </button>
+        </div>
+      </nav>
+    </div>
+
+    <!-- Frosted Wish Modal -->
+    <div id="wish-modal" class="wish-modal hidden" role="dialog" aria-modal="true" aria-labelledby="wish-modal-title">
+      <div class="wish-backdrop" data-close-wish></div>
+      <div class="wish-card">
+        <button class="wish-close" data-close-wish aria-label="关闭">&times;</button>
+        <div class="wish-ornament">✦</div>
+        <h2 id="wish-modal-title" class="wish-title">放飞一颗圣诞心愿</h2>
+        <p class="wish-desc">心愿会化作金色流星螺旋升空，融入树顶星芒并永驻星轨。</p>
+        <form id="wish-form" class="wish-form">
+          <input
+            id="wish-input"
+            type="text"
+            maxlength="40"
+            autocomplete="off"
+            placeholder="写下你的心愿，例如：平安喜乐，万事顺遂"
+          />
+          <button type="submit" class="wish-submit">点亮心愿</button>
+        </form>
+        <div id="wish-list" class="wish-list"></div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

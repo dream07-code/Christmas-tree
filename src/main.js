@@ -1,0 +1,260 @@
+import './style.css';
+import { ChristmasTreeScene } from './treeScene.js';
+import { ChristmasAudio } from './audio.js';
+import { THEMES } from './themes.js';
+
+const STORAGE_WISHES_KEY = 'starlight_tree_wishes_v1';
+const STORAGE_THEME_KEY = 'starlight_tree_theme_v1';
+
+// Personalized greeting via URL query string, e.g. ?to=Alice
+const params = new URLSearchParams(window.location.search);
+const recipient = (params.get('to') || '').trim().slice(0, 24);
+
+const loaderEl = document.getElementById('loader');
+const canvas = document.getElementById('scene-canvas');
+const greetingSubEl = document.getElementById('greeting-sub');
+const wishCounterEl = document.getElementById('wish-counter');
+const wishToastEl = document.getElementById('wish-toast');
+const gestureHintEl = document.getElementById('gesture-hint');
+
+const btnAudio = document.getElementById('btn-audio');
+const btnCard = document.getElementById('btn-card');
+const btnFullscreen = document.getElementById('btn-fullscreen');
+const btnWish = document.getElementById('btn-wish');
+const btnFirework = document.getElementById('btn-firework');
+
+const wishModal = document.getElementById('wish-modal');
+const wishForm = document.getElementById('wish-form');
+const wishInput = document.getElementById('wish-input');
+const wishListEl = document.getElementById('wish-list');
+
+const modeButtons = Array.from(document.querySelectorAll('.dock-btn[data-mode]'));
+const swatchButtons = Array.from(document.querySelectorAll('.swatch[data-theme]'));
+
+let toastTimer = null;
+function showToast(text, duration = 3200) {
+  wishToastEl.textContent = text;
+  wishToastEl.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    wishToastEl.classList.remove('show');
+  }, duration);
+}
+
+function loadWishes() {
+  try {
+    const raw = localStorage.getItem(STORAGE_WISHES_KEY);
+    const parsed = JSON.parse(raw || '[]');
+    return Array.isArray(parsed) ? parsed.slice(-12) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveWishes(list) {
+  try {
+    localStorage.setItem(STORAGE_WISHES_KEY, JSON.stringify(list.slice(-12)));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+let wishes = loadWishes();
+let currentThemeId = 'champagne';
+try {
+  const savedTheme = localStorage.getItem(STORAGE_THEME_KEY);
+  if (savedTheme && THEMES[savedTheme]) currentThemeId = savedTheme;
+} catch {
+  // Ignore
+}
+
+function updateWishUI() {
+  if (wishes.length > 0) {
+    wishCounterEl.textContent = `✦ 星轨上已有 ${wishes.length} 颗心愿星`;
+    wishCounterEl.classList.remove('hidden');
+  } else {
+    wishCounterEl.classList.add('hidden');
+  }
+
+  wishListEl.innerHTML = '';
+  [...wishes].reverse().slice(0, 6).forEach((w) => {
+    const chip = document.createElement('span');
+    chip.className = 'wish-chip';
+    chip.textContent = `✦ ${w}`;
+    wishListEl.appendChild(chip);
+  });
+}
+
+function updateGreetingText(themeId) {
+  const theme = THEMES[themeId] || THEMES.champagne;
+  if (recipient) {
+    greetingSubEl.textContent = `致 ${recipient} · 圣诞快乐，万事顺遂`;
+  } else {
+    greetingSubEl.textContent = theme.subtitle;
+  }
+  document.documentElement.style.setProperty('--ui-accent', theme.uiAccent);
+}
+
+// Initialize pure Web Audio music box + interactive 3D scene
+const audio = new ChristmasAudio();
+
+const treeScene = new ChristmasTreeScene(canvas, {
+  onFirstInteract() {
+    gestureHintEl.classList.add('dimmed');
+  },
+  onRipple() {
+    audio.playRippleChime();
+  },
+  onModeShift() {
+    audio.playModeShift();
+  },
+  onFireworkBurst() {
+    audio.playFireworkBurst();
+  },
+  onWishLaunch() {
+    audio.playWishLaunch();
+  },
+  onWishArrived(text) {
+    audio.playWishBloom();
+    showToast(`✦ 心愿已化作星光：「${text}」`, 4200);
+  },
+});
+
+// Apply initial theme & restore saved wishes silently as orbiting stars
+function applyTheme(themeId) {
+  if (!THEMES[themeId]) return;
+  currentThemeId = themeId;
+  treeScene.setTheme(themeId);
+  updateGreetingText(themeId);
+  swatchButtons.forEach((b) => b.classList.toggle('active', b.dataset.theme === themeId));
+  try {
+    localStorage.setItem(STORAGE_THEME_KEY, themeId);
+  } catch {
+    // Ignore
+  }
+}
+
+applyTheme(currentThemeId);
+wishes.forEach((w) => treeScene.launchWish(w, { instant: true }));
+updateWishUI();
+
+// Graceful fade out of loader after first frame warms up
+requestAnimationFrame(() => {
+  requestAnimationFrame(() => {
+    loaderEl.classList.add('fade-out');
+  });
+});
+
+// Mode switch controls
+modeButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const mode = btn.dataset.mode;
+    modeButtons.forEach((b) => b.classList.toggle('active', b === btn));
+    treeScene.setMode(mode);
+    gestureHintEl.classList.add('dimmed');
+  });
+});
+
+// Theme swatch controls
+swatchButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    applyTheme(btn.dataset.theme);
+  });
+});
+
+// Audio toggle
+btnAudio.addEventListener('click', () => {
+  const on = audio.toggle();
+  btnAudio.classList.toggle('active', on);
+  btnAudio.setAttribute('aria-pressed', String(on));
+  showToast(on ? '♪ 音乐盒已开启 · 静夜星歌' : '♪ 音乐盒已暂停', 2000);
+});
+
+// Fireworks trigger
+btnFirework.addEventListener('click', () => {
+  treeScene.launchFireworks(3);
+  gestureHintEl.classList.add('dimmed');
+});
+
+// Fullscreen toggle
+btnFullscreen.addEventListener('click', async () => {
+  try {
+    if (!document.fullscreenElement) {
+      await document.documentElement.requestFullscreen();
+    } else {
+      await document.exitFullscreen();
+    }
+  } catch {
+    showToast('当前环境不支持全屏切换', 2000);
+  }
+});
+
+document.addEventListener('fullscreenchange', () => {
+  document.body.classList.toggle('is-fullscreen', Boolean(document.fullscreenElement));
+});
+
+// Postcard PNG export
+btnCard.addEventListener('click', () => {
+  try {
+    const latestWish = wishes.length ? wishes[wishes.length - 1] : '';
+    const subtitle = recipient ? `To ${recipient} · 平安夜快乐` : THEMES[currentThemeId].subtitle;
+    const dataUrl = treeScene.exportPostcard({
+      title: 'Merry Christmas',
+      subtitle,
+      wish: latestWish,
+    });
+    const link = document.createElement('a');
+    link.href = dataUrl;
+    link.download = `christmas-tree-${currentThemeId}-2026.png`;
+    link.click();
+    showToast('✦ 圣诞贺卡已保存', 2400);
+  } catch {
+    showToast('保存贺卡失败，请稍后重试', 2400);
+  }
+});
+
+// Wish modal open / close / submit
+function openWishModal() {
+  wishModal.classList.remove('hidden');
+  updateWishUI();
+  setTimeout(() => wishInput.focus(), 60);
+}
+
+function closeWishModal() {
+  wishModal.classList.add('hidden');
+}
+
+btnWish.addEventListener('click', openWishModal);
+wishModal.querySelectorAll('[data-close-wish]').forEach((el) => {
+  el.addEventListener('click', closeWishModal);
+});
+
+wishForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = wishInput.value.trim();
+  if (!text) return;
+  wishInput.value = '';
+  closeWishModal();
+
+  wishes.push(text);
+  if (wishes.length > 12) wishes = wishes.slice(-12);
+  saveWishes(wishes);
+  updateWishUI();
+
+  treeScene.launchWish(text);
+  showToast('✦ 正在放飞你的心愿星…', 2200);
+});
+
+// Subtle keyboard shortcuts
+window.addEventListener('keydown', (e) => {
+  if (!wishModal.classList.contains('hidden')) {
+    if (e.key === 'Escape') closeWishModal();
+    return;
+  }
+  if (e.key === ' ') {
+    e.preventDefault();
+    treeScene.triggerRipple();
+  } else if (e.key === 'f' || e.key === 'F') {
+    treeScene.launchFireworks(3);
+  }
+});
