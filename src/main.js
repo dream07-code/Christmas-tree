@@ -5,10 +5,12 @@ import { THEMES } from './themes.js';
 
 const STORAGE_WISHES_KEY = 'starlight_tree_wishes_v1';
 const STORAGE_THEME_KEY = 'starlight_tree_theme_v1';
+const STORAGE_FW_TEXT_KEY = 'starlight_tree_fw_text_v1';
 
-// Personalized greeting via URL query string, e.g. ?to=Alice
+// Personalized greeting & custom firework blessing via URL query params: ?to=Alice&msg=平安喜乐
 const params = new URLSearchParams(window.location.search);
 const recipient = (params.get('to') || '').trim().slice(0, 24);
+const urlMsg = (params.get('msg') || '').trim().slice(0, 20);
 
 const loaderEl = document.getElementById('loader');
 const canvas = document.getElementById('scene-canvas');
@@ -22,11 +24,16 @@ const btnCard = document.getElementById('btn-card');
 const btnFullscreen = document.getElementById('btn-fullscreen');
 const btnWish = document.getElementById('btn-wish');
 const btnFirework = document.getElementById('btn-firework');
+const btnFwText = document.getElementById('btn-fw-text');
 
 const wishModal = document.getElementById('wish-modal');
 const wishForm = document.getElementById('wish-form');
 const wishInput = document.getElementById('wish-input');
 const wishListEl = document.getElementById('wish-list');
+
+const fwModal = document.getElementById('fw-modal');
+const fwForm = document.getElementById('fw-form');
+const fwInput = document.getElementById('fw-input');
 
 const modeButtons = Array.from(document.querySelectorAll('.dock-btn[data-mode]'));
 const swatchButtons = Array.from(document.querySelectorAll('.swatch[data-theme]'));
@@ -84,6 +91,16 @@ function saveWishes(list) {
     localStorage.setItem(STORAGE_WISHES_KEY, JSON.stringify(list.slice(-12)));
   } catch {
     // Ignore storage quota errors
+  }
+}
+
+let currentFireworkText = urlMsg || (recipient ? `${recipient} 圣诞快乐` : '圣诞快乐');
+if (!urlMsg) {
+  try {
+    const savedFw = localStorage.getItem(STORAGE_FW_TEXT_KEY);
+    if (savedFw && savedFw.trim()) currentFireworkText = savedFw.trim().slice(0, 20);
+  } catch {
+    // Ignore
   }
 }
 
@@ -183,6 +200,9 @@ const treeScene = new ChristmasTreeScene(canvas, {
     audio.playCandySpin();
     showToast('🍬 转动拐杖糖，甜甜蜜蜜一整年', 2200);
   },
+  onTextFirework(text) {
+    showToast(`🎆 烟花正在汇聚「${text}」…`, 1400);
+  },
 });
 
 // Apply initial theme & restore saved wishes silently as orbiting stars
@@ -247,11 +267,57 @@ btnAudio.addEventListener('click', () => {
   showToast(on ? '♪ 音乐盒已开启 · 静夜星歌' : '♪ 音乐盒已暂停', 2000);
 });
 
-// Fireworks trigger — grand multi-shell finale
+// Fireworks trigger — grand multi-shell finale + custom blessing sky-text
 btnFirework.addEventListener('click', () => {
-  treeScene.launchFireworks(7);
+  treeScene.launchTextFirework(currentFireworkText);
   gestureHintEl.classList.add('dimmed');
 });
+
+// Custom firework blessing modal open / close / presets / submit
+function openFwModal() {
+  fwInput.value = currentFireworkText;
+  fwModal.classList.remove('hidden');
+  setTimeout(() => {
+    fwInput.focus();
+    fwInput.select();
+  }, 60);
+}
+
+function closeFwModal() {
+  fwModal.classList.add('hidden');
+}
+
+btnFwText.addEventListener('click', openFwModal);
+fwModal.querySelectorAll('[data-close-fw]').forEach((el) => {
+  el.addEventListener('click', closeFwModal);
+});
+fwModal.querySelectorAll('.fw-preset').forEach((chip) => {
+  chip.addEventListener('click', () => {
+    fwInput.value = chip.dataset.preset || '';
+    fwInput.focus();
+  });
+});
+
+fwForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = (fwInput.value || '').trim().slice(0, 20) || '圣诞快乐';
+  currentFireworkText = text;
+  try {
+    localStorage.setItem(STORAGE_FW_TEXT_KEY, text);
+  } catch {
+    // Ignore
+  }
+  closeFwModal();
+  treeScene.launchTextFirework(text);
+  gestureHintEl.classList.add('dimmed');
+});
+
+// If opened with a shared ?msg=... link, bloom the blessing fireworks shortly after load!
+if (urlMsg) {
+  setTimeout(() => {
+    treeScene.launchTextFirework(urlMsg);
+  }, 1400);
+}
 
 // Fullscreen toggle
 btnFullscreen.addEventListener('click', async () => {
@@ -328,10 +394,14 @@ window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeWishModal();
     return;
   }
+  if (!fwModal.classList.contains('hidden')) {
+    if (e.key === 'Escape') closeFwModal();
+    return;
+  }
   if (e.key === ' ') {
     e.preventDefault();
     treeScene.triggerRipple();
   } else if (e.key === 'f' || e.key === 'F') {
-    treeScene.launchFireworks(7);
+    treeScene.launchTextFirework(currentFireworkText);
   }
 });

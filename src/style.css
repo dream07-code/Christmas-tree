@@ -253,26 +253,26 @@ body.is-fullscreen #btn-fullscreen .icon-fs-exit {
   display: block;
 }
 
-/* Wish Toast */
+/* Wish Toast — docked gracefully above bottom bar so upper sky & text fireworks stay unobstructed */
 .wish-toast {
   position: fixed;
-  top: 84px;
+  bottom: 108px;
   left: 50%;
-  transform: translateX(-50%) translateY(-12px);
+  transform: translateX(-50%) translateY(10px);
   z-index: 20;
-  padding: 10px 22px;
+  padding: 9px 22px;
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--ui-accent) 45%, transparent);
-  background: rgba(10, 14, 24, 0.72);
+  background: rgba(10, 14, 24, 0.78);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   font-size: 13px;
   letter-spacing: 0.08em;
   color: var(--text-main);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 0 24px color-mix(in srgb, var(--ui-accent) 22%, transparent);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.44), 0 0 24px color-mix(in srgb, var(--ui-accent) 22%, transparent);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
   max-width: min(86vw, 480px);
   text-align: center;
 }
@@ -393,6 +393,39 @@ body.is-fullscreen #btn-fullscreen .icon-fs-exit {
   color: #0b0e18;
   background: linear-gradient(135deg, #fff6e0, var(--ui-accent));
   box-shadow: 0 0 18px color-mix(in srgb, var(--ui-accent) 38%, transparent);
+}
+
+.dock-btn.icon-only-btn {
+  width: 34px;
+  padding: 0;
+  justify-content: center;
+  border-color: rgba(255, 244, 224, 0.16);
+}
+
+.fw-presets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.fw-preset {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 244, 224, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 248, 236, 0.84);
+  font-family: var(--font-body);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.fw-preset:hover {
+  border-color: var(--ui-accent);
+  color: var(--ui-accent);
+  background: color-mix(in srgb, var(--ui-accent) 12%, transparent);
 }
 
 .swatch-group {

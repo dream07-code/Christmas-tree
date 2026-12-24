@@ -196,6 +196,7 @@ export class ChristmasTreeScene {
     this._initTreeParts();
     this._initSnow();
     this._initFireworks();
+    this._initTextFireworks();
     this._initHitTarget();
     this._bindEvents();
 
@@ -247,10 +248,11 @@ export class ChristmasTreeScene {
 
   _getIdealDistance() {
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
-    if (aspect < 0.65) return 24.0;
-    if (aspect < 0.9) return 21.0;
-    if (aspect < 1.2) return 18.8;
-    return 17.6;
+    // Slightly enlarge camera framing distance so the whole tree + sky blessing text breathe easily
+    if (aspect < 0.65) return 25.0;
+    if (aspect < 0.9) return 22.0;
+    if (aspect < 1.2) return 20.2;
+    return 18.8;
   }
 
   _initCameraAndControls() {
@@ -1590,6 +1592,8 @@ export class ChristmasTreeScene {
   }
 
     // Also gently jingle hanging bells when shaking the spruce!
+    this._updateTextFireworks(dt, t);
+
     if (this.treeParts) {
       for (const item of this.treeParts.items) {
         if (item.type === 'bell') {
@@ -1692,6 +1696,326 @@ export class ChristmasTreeScene {
     }
   }
 
+  _initTextFireworks() {
+    this.textFwMax = 2000;
+    this.textFwActive = false;
+    this.textFwAge = 0;
+    this.textFwCount = 0;
+    this.textFwRocketsDone = false;
+    this.textFwMessage = '';
+
+    this.textFwTargets = new Float32Array(this.textFwMax * 3);
+    this.textFwStarts = new Float32Array(this.textFwMax * 3);
+    this.textFwDrift = new Float32Array(this.textFwMax * 3);
+    this.textFwPhase = new Float32Array(this.textFwMax);
+
+    const pos = new Float32Array(this.textFwMax * 3);
+    const size = new Float32Array(this.textFwMax);
+    const life = new Float32Array(this.textFwMax);
+    const color = new Float32Array(this.textFwMax * 3);
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+    geo.setAttribute('aLife', new THREE.BufferAttribute(life, 1));
+    geo.setAttribute('aColor', new THREE.BufferAttribute(color, 3));
+
+    this.textFwGeo = geo;
+    this.textFwMat = new THREE.ShaderMaterial({
+      vertexShader: SPARK_VERTEX_SHADER,
+      fragmentShader: SPARK_FRAGMENT_SHADER,
+      transparent: true,
+      depthWrite: false,
+      depthTest: false, // Always crisp and legible soaring cleanly above the star & aurora
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uPixelRatio: { value: this.pixelRatio },
+      },
+    });
+    this.textFwPoints = new THREE.Points(geo, this.textFwMat);
+    this.textFwPoints.frustumCulled = false;
+    this.textFwPoints.renderOrder = 20;
+    this.scene.add(this.textFwPoints);
+  }
+
+  _sampleTextFireworkPoints(rawText) {
+    const clean = (rawText || '圣诞快乐').trim().slice(0, 20) || '圣诞快乐';
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = 1024;
+    canvas.height = 360;
+
+    // Split long phrases gracefully onto 2 balanced lines for crisp readability
+    let lines = [clean];
+    const visualLen = [...clean].reduce((acc, ch) => acc + (/[^\x00-\xff]/.test(ch) ? 2 : 1), 0);
+    if (visualLen > 12) {
+      if (clean.includes(' ')) {
+        const words = clean.split(/\s+/);
+        const half = Math.ceil(words.length / 2);
+        lines = [words.slice(0, half).join(' '), words.slice(half).join(' ')];
+      } else {
+        const chars = [...clean];
+        const half = Math.ceil(chars.length / 2);
+        lines = [chars.slice(0, half).join(''), chars.slice(half).join('')];
+      }
+    }
+
+    const fontSize = lines.length === 2 ? 128 : visualLen <= 6 ? 168 : visualLen <= 10 ? 136 : 108;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `700 ${fontSize}px "Noto Serif SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`;
+
+    // Slight bold outline fill so Chinese strokes stay solid & legible in particles
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(4, fontSize * 0.045);
+    ctx.strokeStyle = '#ffffff';
+
+    if (lines.length === 1) {
+      ctx.strokeText(lines[0], canvas.width / 2, canvas.height / 2);
+      ctx.fillText(lines[0], canvas.width / 2, canvas.height / 2);
+    } else {
+      const gap = fontSize * 1.24;
+      ctx.strokeText(lines[0], canvas.width / 2, canvas.height / 2 - gap * 0.5);
+      ctx.fillText(lines[0], canvas.width / 2, canvas.height / 2 - gap * 0.5);
+      ctx.strokeText(lines[1], canvas.width / 2, canvas.height / 2 + gap * 0.5);
+      ctx.fillText(lines[1], canvas.width / 2, canvas.height / 2 + gap * 0.5);
+    }
+
+    const img = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const rawPts = [];
+    // Measure tight bounding box while collecting candidate stroke pixels
+    const step = 4;
+    let minX = canvas.width;
+    let maxX = 0;
+    let minY = canvas.height;
+    let maxY = 0;
+
+    for (let y = 0; y < canvas.height; y += step) {
+      for (let x = 0; x < canvas.width; x += step) {
+        const a = img[(y * canvas.width + x) * 4 + 3];
+        if (a > 128) {
+          rawPts.push([x, y]);
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+
+    if (rawPts.length === 0) return [];
+
+    // Downsample evenly to fit nicely inside our GPU buffer (~1400–1800 crisp glowing dots)
+    const targetMax = Math.min(this.textFwMax, 1750);
+    const stride = Math.max(1, rawPts.length / targetMax);
+    const sampled = [];
+    const spanX = Math.max(1, maxX - minX);
+    const spanY = Math.max(1, maxY - minY);
+    const cx = (minX + maxX) * 0.5;
+    const cy = (minY + maxY) * 0.5;
+
+    // Compact crisp calligraphy scale that fits cleanly ABOVE the top star without colliding with header or halo
+    const aspectScale = Math.min(1.12, Math.max(0.7, this.camera.aspect * 0.94));
+    const worldMaxW = (lines.length === 2 ? 7.6 : 8.2) * aspectScale;
+    const worldMaxH = lines.length === 2 ? 2.4 : 1.52;
+    const scale = Math.min(worldMaxW / spanX, worldMaxH / spanY);
+
+    for (let i = 0; i < rawPts.length && sampled.length < targetMax; i += stride) {
+      const [px, py] = rawPts[Math.floor(i)];
+      sampled.push([
+        (px - cx) * scale + (Math.random() - 0.5) * 0.02,
+        -(py - cy) * scale + (Math.random() - 0.5) * 0.02,
+      ]);
+    }
+    return sampled;
+  }
+
+  // Launch flanking fireworks + golden sky-text fireworks forming the user's blessing!
+  launchTextFirework(text) {
+    const clean = (text || '圣诞快乐').trim().slice(0, 20) || '圣诞快乐';
+    const pts = this._sampleTextFireworkPoints(clean);
+    if (pts.length === 0) return;
+
+    this.textFwMessage = clean;
+    this.textFwCount = pts.length;
+    this.textFwActive = true;
+    this.textFwAge = 0;
+    this.textFwRocketsDone = false;
+
+    const colArr = this.textFwGeo.attributes.aColor.array;
+    const sizeArr = this.textFwGeo.attributes.aSize.array;
+    const lifeArr = this.textFwGeo.attributes.aLife.array;
+
+    const palette = this.currentTheme.fireworks.map((h) => new THREE.Color(h).offsetHSL(0, 0.14, 0.04));
+    const gold = new THREE.Color('#ffd56b').multiplyScalar(1.18);
+    const ivory = new THREE.Color('#fff5dd').multiplyScalar(1.06);
+
+    // Build camera-facing anchor soaring cleanly in open sky above the tree star
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
+
+    const center = this.controls.target.clone()
+      .addScaledVector(up, 5.75)
+      .addScaledVector(forward, -1.8);
+
+    this.textFwCenter = center.clone();
+
+    for (let i = 0; i < this.textFwMax; i++) {
+      if (i < pts.length) {
+        const [lx, ly] = pts[i];
+        const worldTarget = center.clone()
+          .addScaledVector(right, lx)
+          .addScaledVector(up, ly);
+
+        this.textFwTargets[i * 3] = worldTarget.x;
+        this.textFwTargets[i * 3 + 1] = worldTarget.y;
+        this.textFwTargets[i * 3 + 2] = worldTarget.z;
+
+        // Start from detonation origin cluster (center above tree)
+        const burstJit = (Math.random() - 0.5) * 0.4;
+        this.textFwStarts[i * 3] = center.x + burstJit;
+        this.textFwStarts[i * 3 + 1] = center.y + burstJit * 0.5;
+        this.textFwStarts[i * 3 + 2] = center.z + (Math.random() - 0.5) * 0.3;
+
+        // Gentle willow drift directions during final fadeout
+        this.textFwDrift[i * 3] = (Math.random() - 0.5) * 0.9;
+        this.textFwDrift[i * 3 + 1] = -(0.6 + Math.random() * 1.4);
+        this.textFwDrift[i * 3 + 2] = (Math.random() - 0.5) * 0.7;
+
+        this.textFwPhase[i] = Math.random() * Math.PI * 2;
+
+        // Rich golden/ivory/theme gradient sweeping left-to-right across the blessing
+        const pCol = palette[i % palette.length].clone().multiplyScalar(1.36);
+        const mixR = (i / Math.max(1, pts.length));
+        const finalCol = mixR % 0.35 < 0.16 ? gold : mixR % 0.35 < 0.28 ? ivory : pCol;
+        colArr[i * 3] = finalCol.r;
+        colArr[i * 3 + 1] = finalCol.g;
+        colArr[i * 3 + 2] = finalCol.b;
+
+        // Refined dot sizing keeps every Chinese stroke crisp without merging into white blur
+        sizeArr[i] = 2.35 + Math.random() * 0.75;
+        lifeArr[i] = 0;
+      } else {
+        lifeArr[i] = 0;
+        sizeArr[i] = 0;
+      }
+    }
+
+    this.textFwGeo.attributes.aColor.needsUpdate = true;
+    this.textFwGeo.attributes.aSize.needsUpdate = true;
+    this.textFwGeo.attributes.aLife.needsUpdate = true;
+
+    // Fire 3 rising golden lead rockets immediately + celebratory flanking shells!
+    this.launchFireworks(4);
+    for (let r = -1; r <= 1; r++) {
+      this.fwRockets.push({
+        pos: new THREE.Vector3(center.x + r * 2.2, 0.8, center.z),
+        vel: new THREE.Vector3(-r * 2.1, 14.5, 0),
+        targetY: center.y,
+        delay: 0.0,
+        sparkCount: 65,
+        style: 'peony',
+        silent: r !== 0,
+        col: new THREE.Color('#ffe088'),
+      });
+    }
+
+    if (this.callbacks.onTextFirework) this.callbacks.onTextFirework(clean);
+  }
+
+  _updateTextFireworks(dt, t) {
+    if (!this.textFwActive) return;
+    this.textFwAge += dt;
+
+    const launchDelay = 0.72; // Rockets ascend first, THEN text explodes into view
+    const expandDur = 0.85;
+    const holdDur = 4.6;
+    const fadeDur = 2.0;
+
+    const age = this.textFwAge;
+    const posArr = this.textFwGeo.attributes.position.array;
+    const lifeArr = this.textFwGeo.attributes.aLife.array;
+    const sizeArr = this.textFwGeo.attributes.aSize.array;
+
+    if (age < launchDelay) {
+      // Waiting for rising salvo rockets to reach apex
+      return;
+    }
+
+    const u = age - launchDelay;
+
+    // One-time golden boom shimmer when the text first pops open
+    if (!this.textFwRocketsDone) {
+      this.textFwRocketsDone = true;
+      this.sparkleBoost = 1.25;
+      if (this.callbacks.onFireworkBurst) this.callbacks.onFireworkBurst();
+    }
+
+    if (u >= expandDur + holdDur + fadeDur) {
+      this.textFwActive = false;
+      for (let i = 0; i < this.textFwMax; i++) lifeArr[i] = 0;
+      this.textFwGeo.attributes.aLife.needsUpdate = true;
+      return;
+    }
+
+    for (let i = 0; i < this.textFwCount; i++) {
+      const i3 = i * 3;
+      const ph = this.textFwPhase[i];
+      if (u < expandDur) {
+        // Springy cubic burst outward into exact letter strokes
+        const p = u / expandDur;
+        const ease = 1 - Math.pow(1 - p, 3.2);
+        posArr[i3] = THREE.MathUtils.lerp(this.textFwStarts[i3], this.textFwTargets[i3], ease);
+        posArr[i3 + 1] = THREE.MathUtils.lerp(this.textFwStarts[i3 + 1], this.textFwTargets[i3 + 1], ease);
+        posArr[i3 + 2] = THREE.MathUtils.lerp(this.textFwStarts[i3 + 2], this.textFwTargets[i3 + 2], ease);
+        lifeArr[i] = Math.min(1, p * 1.8);
+      } else if (u < expandDur + holdDur) {
+        // Shimmering hold — subtle living sparkle shimmer across characters
+        const breath = Math.sin(t * 2.6 + ph) * 0.025;
+        const wave = 0.8 + 0.25 * Math.sin(t * 3.8 - this.textFwTargets[i3] * 0.65);
+        posArr[i3] = this.textFwTargets[i3] + breath * 0.4;
+        posArr[i3 + 1] = this.textFwTargets[i3 + 1] + breath;
+        posArr[i3 + 2] = this.textFwTargets[i3 + 2];
+        lifeArr[i] = Math.min(1.0, wave);
+
+        // Occasional delicate dripping golden ember falling off the glowing letters
+        if (Math.random() < 0.00055) {
+          this._spawnSpark(
+            posArr[i3],
+            posArr[i3 + 1],
+            posArr[i3 + 2],
+            (Math.random() - 0.5) * 0.3,
+            -0.6 - Math.random() * 0.6,
+            (Math.random() - 0.5) * 0.2,
+            new THREE.Color('#ffda7c').multiplyScalar(1.2),
+            2.4,
+            0.9,
+            1.4
+          );
+        }
+      } else {
+        // Graceful willow fadeout drifting slowly downward
+        const fp = (u - expandDur - holdDur) / fadeDur;
+        const e = fp * fp;
+        posArr[i3] = this.textFwTargets[i3] + this.textFwDrift[i3] * e * 1.6;
+        posArr[i3 + 1] = this.textFwTargets[i3 + 1] + this.textFwDrift[i3 + 1] * e * 2.1;
+        posArr[i3 + 2] = this.textFwTargets[i3 + 2] + this.textFwDrift[i3 + 2] * e;
+        lifeArr[i] = Math.max(0, Math.pow(1 - fp, 1.35));
+      }
+      // Subtle crisp breathing size
+      if (u >= expandDur) {
+        sizeArr[i] = (2.3 + 0.42 * Math.sin(t * 4.5 + ph)) * (u > expandDur + holdDur ? 0.85 : 1.0);
+      }
+    }
+
+    this.textFwGeo.attributes.position.needsUpdate = true;
+    this.textFwGeo.attributes.aLife.needsUpdate = true;
+    this.textFwGeo.attributes.aSize.needsUpdate = true;
+  }
+
   _bindEvents() {
     this._onResize = () => {
       if (this.disposed) return;
@@ -1711,6 +2035,7 @@ export class ChristmasTreeScene {
       this.snowMat.uniforms.uPixelRatio.value = this.pixelRatio;
       this.starfieldMat.uniforms.uPixelRatio.value = this.pixelRatio;
       this.fwMat.uniforms.uPixelRatio.value = this.pixelRatio;
+      this.textFwMat.uniforms.uPixelRatio.value = this.pixelRatio;
       this.fountainMat.uniforms.uPixelRatio.value = this.pixelRatio;
     };
 
@@ -2254,6 +2579,8 @@ export class ChristmasTreeScene {
       this.fwGeo.attributes.aColor.needsUpdate = true;
       this.fwGeo.attributes.aSize.needsUpdate = true;
     }
+
+    this._updateTextFireworks(dt, t);
 
     if (this.treeParts) {
       this.treeParts.update(

@@ -136,12 +136,18 @@
             </svg>
             <span>心愿</span>
           </button>
-          <button id="btn-firework" class="dock-btn">
+          <button id="btn-firework" class="dock-btn" title="放飞烟花与祝福语">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
               <circle cx="12" cy="12" r="2" />
             </svg>
             <span>烟花</span>
+          </button>
+          <button id="btn-fw-text" class="dock-btn icon-only-btn" title="自定义烟花祝福语" aria-label="自定义烟花祝福语">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+            </svg>
           </button>
         </div>
       </nav>
@@ -166,6 +172,33 @@
           <button type="submit" class="wish-submit">点亮心愿</button>
         </form>
         <div id="wish-list" class="wish-list"></div>
+      </div>
+    </div>
+
+    <!-- Frosted Custom Firework Text Modal -->
+    <div id="fw-modal" class="wish-modal hidden" role="dialog" aria-modal="true" aria-labelledby="fw-modal-title">
+      <div class="wish-backdrop" data-close-fw></div>
+      <div class="wish-card">
+        <button class="wish-close" data-close-fw aria-label="关闭">&times;</button>
+        <div class="wish-ornament">✺</div>
+        <h2 id="fw-modal-title" class="wish-title">自定义烟花祝福语</h2>
+        <p class="wish-desc">输入想在夜空绽放的文字（支持中英文，过长会自动分两行），放烟花时星火会汇聚成这句话。</p>
+        <form id="fw-form" class="wish-form">
+          <input
+            id="fw-input"
+            type="text"
+            maxlength="20"
+            autocomplete="off"
+            placeholder="例如：圣诞快乐 / 平安喜乐"
+          />
+          <div class="fw-presets" role="group" aria-label="快捷祝福语">
+            <button type="button" class="fw-preset" data-preset="圣诞快乐">圣诞快乐</button>
+            <button type="button" class="fw-preset" data-preset="平安喜乐">平安喜乐</button>
+            <button type="button" class="fw-preset" data-preset="万事胜意">万事胜意</button>
+            <button type="button" class="fw-preset" data-preset="Merry Xmas">Merry Xmas</button>
+          </div>
+          <button type="submit" class="wish-submit">立刻绽放烟花</button>
+        </form>
       </div>
     </div>
 
