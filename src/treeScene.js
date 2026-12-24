@@ -1837,9 +1837,39 @@ export class ChristmasTreeScene {
     const visH = 2 * camDist * Math.tan(fovRad / 2);
     const visW = visH * this.camera.aspect;
 
-    // Massive full-sky span matching the user's sketch (~86% of entire viewport width!)
-    const totalW = visW * 0.86;
-    const baseUpOffset = visH * 0.22; // Lifted just enough so inner characters stay razor-sharp beside the upper spire!
+    // Massive full-sky celestial vault matching the user's sketch (~88% of viewport width!)
+    // Projected onto a concave spherical dome so BOTH the layout AND every single glyph stroke curve!
+    const totalW = visW * 0.78;
+    const baseUpOffset = visH * 0.30; // High rounded zenith arch clearing the tree crown cleanly
+    const archDrop = visH * 0.145;    // Sweeping downward curvature toward left/right sky horizons
+    const depthWrap = 6.5;            // Concave dome wraps edges gently toward viewer (keeps left/right margins safe!)
+    const zenithWrap = 5.2;           // Top of each glyph arches overhead for authentic upward-looking feel
+
+    // Helper: project any flat sky coordinate (sx, sy) onto the vaulted spherical sky dome
+    const projectToSkyDome = (sx, sy) => {
+      const u = THREE.MathUtils.clamp(sx / Math.max(0.01, totalW * 0.5), -1.25, 1.25);
+      // Graceful curved horizon arch lift across the whole sky
+      const archY = -u * u * archDrop;
+      // Tangent angle of the arch curve so every glyph tilts radially toward the zenith overhead!
+      const slope = (-2 * u * archDrop) / Math.max(0.01, totalW * 0.5);
+      const tiltAngle = Math.atan(slope) * 0.82;
+
+      // Rotate local vertical stroke around the dome radial slope (authentic upward-looking perspective!)
+      const ca = Math.cos(tiltAngle);
+      const sa = Math.sin(tiltAngle);
+      const localDy = sy - baseUpOffset;
+      const curvedX = sx - localDy * sa * 0.65;
+      const curvedY = baseUpOffset + archY + localDy * ca * (1.0 - Math.abs(u) * 0.08);
+
+      // Concave sphere wrap in depth (both left/right horizon wrap & upward overhead vault wrap)
+      const v = THREE.MathUtils.clamp(localDy / Math.max(0.01, visH * 0.25), -1.4, 1.4);
+      const dz = -(u * u * depthWrap + v * v * zenithWrap * 0.45);
+
+      return planeCenter.clone()
+        .addScaledVector(right, curvedX)
+        .addScaledVector(up, curvedY)
+        .addScaledVector(forward, dz);
+    };
 
     const colArr = this.textFwGeo.attributes.aColor.array;
     const sizeArr = this.textFwGeo.attributes.aSize.array;
@@ -1870,10 +1900,8 @@ export class ChristmasTreeScene {
       rowTokens.forEach((tok, cIdx) => {
         const lx = -totalW * 0.5 + slotW * (cIdx + 0.5);
         // Subtle organic height variation so it feels like real fired shells, not sterile CSS text!
-        const jitterY = (Math.random() - 0.5) * 0.55;
-        const centerWorld = planeCenter.clone()
-          .addScaledVector(right, lx)
-          .addScaledVector(up, rowY + jitterY);
+        const jitterY = (Math.random() - 0.5) * 0.38;
+        const centerWorld = projectToSkyDome(lx, rowY + jitterY);
 
         const pts = this._sampleGlyphPoints(tok, ptsPerShell, targetGlyphW, targetGlyphH);
         const launchDelay = shellGlobalIdx * 0.22; // Exciting rapid left-to-right BOOM-BOOM-BOOM wave!
@@ -1892,7 +1920,7 @@ export class ChristmasTreeScene {
         };
         this.textFwShells.push(shellObj);
 
-        // Launch the real rising firework rocket up straight to THIS character's exact detonation point!
+        // Launch the real rising firework rocket up straight to THIS character's exact dome detonation point!
         const launchPos = centerWorld.clone().addScaledVector(up, -visH * 0.52);
         const vx = (centerWorld.x - launchPos.x) / flightTime;
         const vy = (centerWorld.y - launchPos.y) / flightTime + 1.2 * flightTime;
@@ -1910,10 +1938,11 @@ export class ChristmasTreeScene {
 
         for (let i = 0; i < pts.length && cursor < this.textFwMax; i++, cursor++) {
           const [ox, oy] = pts[i];
-          const wOff = new THREE.Vector3()
-            .addScaledVector(right, ox)
-            .addScaledVector(up, oy)
-            .addScaledVector(forward, (Math.random() - 0.5) * 0.45);
+          // Project EVERY INDIVIDUAL PARTICLE onto the concave spherical sky dome so
+          // horizontal and vertical strokes warp smoothly with the round sky!
+          const worldPt = projectToSkyDome(lx + ox, rowY + jitterY + oy)
+            .addScaledVector(forward, (Math.random() - 0.5) * 0.35);
+          const wOff = worldPt.sub(centerWorld);
 
           this.textFwCenter[cursor * 3] = centerWorld.x;
           this.textFwCenter[cursor * 3 + 1] = centerWorld.y;
