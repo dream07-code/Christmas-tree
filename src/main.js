@@ -201,7 +201,7 @@ const treeScene = new ChristmasTreeScene(canvas, {
     showToast('🍬 转动拐杖糖，甜甜蜜蜜一整年', 2200);
   },
   onTextFirework(text) {
-    showToast(`🎆 所有烟花正在为你绽放汇聚「${text}」…`, 1800);
+    showToast(`🎆 「${text}」礼花升空中…`, 1200);
   },
   onSkyConvergence() {
     audio.playSkyConvergence();
