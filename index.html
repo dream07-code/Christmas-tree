@@ -38,6 +38,17 @@
       </div>
 
       <div class="top-actions" role="toolbar" aria-label="快捷操作">
+        <button id="btn-album" class="icon-pill badge-pill" title="盲盒图鉴" aria-label="打开节日盲盒图鉴">
+          <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 12 20 22 4 22 4 12" />
+            <rect x="2" y="7" width="20" height="5" rx="1" />
+            <line x1="12" y1="22" x2="12" y2="7" />
+            <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z" />
+            <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z" />
+          </svg>
+          <span id="collection-badge" class="pill-badge hidden"></span>
+        </button>
+
         <button id="btn-audio" class="icon-pill" title="开启音乐盒" aria-label="切换背景音乐" aria-pressed="false">
           <svg class="icon-svg icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
             <path d="M11 5L6 9H2v6h4l5 4V5z" />
@@ -199,6 +210,62 @@
           </div>
           <button type="submit" class="wish-submit">立刻绽放烟花</button>
         </form>
+      </div>
+    </div>
+
+    <!-- Full-screen Holiday Blind Box Unboxing Stage -->
+    <div id="blindbox-stage" class="blindbox-stage hidden" role="dialog" aria-modal="true" aria-label="圣诞盲盒拆箱">
+      <div class="bb-backdrop"></div>
+      <canvas id="bb-confetti" class="bb-confetti" aria-hidden="true"></canvas>
+      <button id="bb-close" class="bb-close" aria-label="关闭">&times;</button>
+
+      <!-- Zooming Interactive Giant Gift Box -->
+      <div id="bb-box-wrap" class="bb-box-wrap">
+        <div id="bb-box" class="bb-box">
+          <div id="bb-lid" class="bb-lid">
+            <div class="bb-lid-stripe"></div>
+            <div id="bb-ribbon" class="bb-bow">
+              <span class="bb-loop l"></span>
+              <span class="bb-loop r"></span>
+              <span class="bb-knot"></span>
+              <span class="bb-tail t1"></span>
+              <span class="bb-tail t2"></span>
+            </div>
+          </div>
+          <div class="bb-body">
+            <div class="bb-stripe-v"></div>
+            <div class="bb-stripe-h"></div>
+            <div class="bb-shine"></div>
+          </div>
+        </div>
+      </div>
+
+      <p id="bb-prompt" class="bb-prompt"></p>
+
+      <!-- Revealed Holiday Collectible -->
+      <div id="bb-reveal" class="bb-reveal hidden">
+        <div class="bb-sunburst" aria-hidden="true"></div>
+        <div id="bb-rarity" class="bb-rarity"></div>
+        <div id="bb-gift-art" class="bb-gift-art"></div>
+        <h3 id="bb-gift-name" class="bb-gift-name"></h3>
+        <p id="bb-gift-msg" class="bb-gift-msg"></p>
+        <p id="bb-progress" class="bb-progress"></p>
+        <div class="bb-actions">
+          <button id="bb-open-album" class="bb-btn-ghost">查看图鉴</button>
+          <button id="bb-done" class="wish-submit bb-btn-main">收下小礼物</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Blind Box Collection Album Modal -->
+    <div id="album-modal" class="wish-modal hidden" role="dialog" aria-modal="true" aria-labelledby="album-title">
+      <div class="wish-backdrop" data-close-album></div>
+      <div class="wish-card album-card">
+        <button class="wish-close" data-close-album aria-label="关闭">&times;</button>
+        <div class="wish-ornament">🎁</div>
+        <h2 id="album-title" class="wish-title">节日盲盒图鉴</h2>
+        <p id="album-count" class="wish-desc">点击树下任意礼盒即可拆开随机盲盒</p>
+        <div id="album-grid" class="album-grid"></div>
       </div>
     </div>
 

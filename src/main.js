@@ -1,6 +1,7 @@
 import './style.css';
 import { ChristmasTreeScene } from './treeScene.js';
 import { ChristmasAudio } from './audio.js';
+import { BlindBoxController } from './blindBox.js';
 import { THEMES } from './themes.js';
 
 const STORAGE_WISHES_KEY = 'starlight_tree_wishes_v1';
@@ -39,10 +40,10 @@ const modeButtons = Array.from(document.querySelectorAll('.dock-btn[data-mode]')
 const swatchButtons = Array.from(document.querySelectorAll('.swatch[data-theme]'));
 
 const SCENE_HINTS = {
-  tree: '点苹果碰落弹跳 · 点铃铛响叮当 · 点灯泡换色 · 点糖果旋转 · 点礼盒拆祝福',
-  realistic: '点苹果碰落 · 点铃铛响铃 · 点灯泡换色 · 点糖果旋转 · 点雪杉摇落初雪',
-  galaxy: '点击星云引爆超新星 · 移动鼠标拖出星尘 · 点击核心星发脉冲 · 双击夜空放烟花',
-  spiral: '点击旋涡加速升腾 · 移动鼠标留星轨 · 点击核心星降星雨 · 双击夜空放烟花',
+  tree: '点苹果碰落 · 点铃铛响铃 · 点灯泡换色 · 点礼盒拆节日盲盒',
+  realistic: '点雪杉摇雪 · 点苹果碰落 · 点铃铛响铃 · 点礼盒拆节日盲盒',
+  galaxy: '点星云引爆超新星 · 点礼盒拆盲盒 · 移动鼠标拖星尘',
+  spiral: '点旋涡加速升腾 · 点礼盒拆盲盒 · 移动鼠标留星轨',
 };
 
 const GIFT_BLESSINGS = [
@@ -140,8 +141,20 @@ function updateGreetingText(themeId) {
   document.documentElement.style.setProperty('--ui-accent', theme.uiAccent);
 }
 
-// Initialize pure Web Audio music box + interactive 3D scene
+// Initialize pure Web Audio music box + interactive blind-box unwrapper + 3D scene
 const audio = new ChristmasAudio();
+const blindBox = new BlindBoxController({
+  onUntie() {
+    audio.playCandySpin();
+  },
+  onReveal(gift) {
+    if (gift.rarity === 'SSR' || gift.rarity === 'SR') {
+      audio.playStarBlessing();
+    } else {
+      audio.playGiftOpen();
+    }
+  },
+});
 
 const treeScene = new ChristmasTreeScene(canvas, {
   onFirstInteract() {
@@ -163,10 +176,9 @@ const treeScene = new ChristmasTreeScene(canvas, {
     audio.playWishBloom();
     showToast(`✦ 心愿已化作星光：「${text}」`, 4200);
   },
-  onGiftOpen(idx) {
+  onGiftOpen(info) {
     audio.playGiftOpen();
-    const msg = GIFT_BLESSINGS[idx % GIFT_BLESSINGS.length];
-    showToast(`🎁 ${msg}`, 4000);
+    blindBox.open(info);
   },
   onStarBlessing() {
     audio.playStarBlessing();
@@ -396,6 +408,14 @@ wishForm.addEventListener('submit', (e) => {
 
 // Subtle keyboard shortcuts
 window.addEventListener('keydown', (e) => {
+  if (blindBox.state !== 'closed') {
+    if (e.key === 'Escape') blindBox.close();
+    return;
+  }
+  if (!blindBox.albumModal.classList.contains('hidden')) {
+    if (e.key === 'Escape') blindBox.closeAlbum();
+    return;
+  }
   if (!wishModal.classList.contains('hidden')) {
     if (e.key === 'Escape') closeWishModal();
     return;

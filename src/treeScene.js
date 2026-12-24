@@ -1560,7 +1560,17 @@ export class ChristmasTreeScene {
       );
     }
 
-    if (this.callbacks.onGiftOpen) this.callbacks.onGiftOpen(this.blessingIndex++);
+    if (this.callbacks.onGiftOpen) {
+      const themePair = this.currentTheme.gifts[giftItem.idx % this.currentTheme.gifts.length];
+      const screenPt = worldPos.clone().project(this.camera);
+      this.callbacks.onGiftOpen({
+        index: this.blessingIndex++,
+        boxColor: themePair.box,
+        ribbonColor: themePair.ribbon,
+        startX: (screenPt.x * 0.5 + 0.5) * window.innerWidth,
+        startY: (-screenPt.y * 0.5 + 0.5) * window.innerHeight,
+      });
+    }
   }
 
   triggerRealisticSnowShake(hitPoint) {
@@ -2145,15 +2155,20 @@ export class ChristmasTreeScene {
         this._spawnCursorTrail(nx, -ny);
       }
 
-      // Highlight clickable hanging ornaments (apple / bell / bulb / candy cane) on hover
+      // Highlight clickable hanging ornaments AND blind-box gift boxes on hover
       if (this.treeParts && this.treeParts.group.visible) {
         this.raycaster.setFromCamera(new THREE.Vector2(nx, -ny), this.camera);
         const hits = this.raycaster.intersectObjects(this.treeParts.getInteractiveMeshes(), true);
         const partItem = hits.length > 0 ? hits[0].object.userData.partItem : null;
         this.treeParts.setHovered(partItem);
-        this.canvas.style.cursor = partItem ? 'pointer' : 'grab';
+        const overGift = !partItem && this.giftsGroup.visible && this.raycaster.intersectObjects(this.giftsGroup.children, true).length > 0;
+        this.canvas.style.cursor = partItem || overGift ? 'pointer' : 'grab';
       } else {
-        this.canvas.style.cursor = 'grab';
+        const overGift = this.giftsGroup.visible && (() => {
+          this.raycaster.setFromCamera(new THREE.Vector2(nx, -ny), this.camera);
+          return this.raycaster.intersectObjects(this.giftsGroup.children, true).length > 0;
+        })();
+        this.canvas.style.cursor = overGift ? 'pointer' : 'grab';
       }
     };
 

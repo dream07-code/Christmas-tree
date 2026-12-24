@@ -655,3 +655,473 @@ body.is-fullscreen #btn-fullscreen .icon-fs-exit {
     height: 36px;
   }
 }
+
+/* Collection badge on top-right gift icon */
+.badge-pill {
+  position: relative;
+}
+
+.pill-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ffe28a, #f2a64c);
+  color: #10131e;
+  font-size: 10px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 10px rgba(255, 204, 102, 0.55);
+}
+
+/* Full-screen Blind Box Unboxing Stage */
+.blindbox-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.32s ease;
+  --bb-box: #8c1423;
+  --bb-ribbon: #ffd47a;
+}
+
+.blindbox-stage.visible {
+  opacity: 1;
+}
+
+.bb-backdrop {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, rgba(16, 20, 36, 0.72), rgba(3, 5, 14, 0.92));
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.bb-confetti {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.bb-close {
+  position: absolute;
+  top: 22px;
+  right: 24px;
+  z-index: 6;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 244, 224, 0.22);
+  background: rgba(16, 22, 38, 0.58);
+  color: rgba(255, 248, 236, 0.85);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+  transition: all 0.22s ease;
+}
+
+.bb-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+.bb-box-wrap {
+  position: relative;
+  z-index: 4;
+  cursor: pointer;
+  padding: 36px;
+  will-change: transform;
+}
+
+.bb-box {
+  position: relative;
+  width: min(84vw, 520px);
+  height: min(72vh, 480px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  filter: drop-shadow(0 36px 70px rgba(0, 0, 0, 0.72)) drop-shadow(0 0 42px color-mix(in srgb, var(--bb-ribbon) 28%, transparent));
+}
+
+.bb-box-wrap.is-wiggle .bb-box {
+  animation: bbWiggle 2.1s ease-in-out infinite;
+}
+
+@keyframes bbWiggle {
+  0%, 72%, 100% { transform: rotate(0deg) scale(1); }
+  78% { transform: rotate(-3.5deg) scale(1.02); }
+  84% { transform: rotate(3.2deg) scale(1.03); }
+  90% { transform: rotate(-2.2deg) scale(1.015); }
+}
+
+.bb-body {
+  position: relative;
+  width: 88%;
+  height: 76%;
+  border-radius: 14px 14px 22px 22px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--bb-box) 115%, white), var(--bb-box) 58%, color-mix(in srgb, var(--bb-box) 68%, black));
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.bb-stripe-v {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 17%;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--bb-ribbon) 72%, black), var(--bb-ribbon) 42%, #fff5d6 52%, var(--bb-ribbon) 64%, color-mix(in srgb, var(--bb-ribbon) 68%, black));
+  box-shadow: 0 0 18px rgba(0, 0, 0, 0.25);
+  transition: opacity 0.45s ease, transform 0.55s ease;
+}
+
+.bb-stripe-h {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 46%;
+  height: 15%;
+  transform: translateY(-50%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bb-ribbon) 74%, black), var(--bb-ribbon) 45%, #fff5d6 54%, color-mix(in srgb, var(--bb-ribbon) 70%, black));
+  transition: opacity 0.45s ease, transform 0.55s ease;
+}
+
+.bb-shine {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(125deg, rgba(255, 255, 255, 0.2) 0%, transparent 38%, rgba(0, 0, 0, 0.18) 100%);
+  pointer-events: none;
+}
+
+.bb-lid {
+  position: absolute;
+  top: 9%;
+  width: 96%;
+  height: 24%;
+  border-radius: 14px;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--bb-box) 128%, white), var(--bb-box) 62%, color-mix(in srgb, var(--bb-box) 70%, black));
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.22);
+  z-index: 2;
+  transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.52s ease;
+}
+
+.bb-lid-stripe {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 17%;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--bb-ribbon) 74%, black), var(--bb-ribbon) 42%, #fff5d6 54%, color-mix(in srgb, var(--bb-ribbon) 72%, black));
+  transition: opacity 0.45s ease;
+}
+
+.bb-bow {
+  position: absolute;
+  left: 50%;
+  top: -42%;
+  width: 160px;
+  height: 78px;
+  transform: translateX(-50%);
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease;
+}
+
+.bb-loop {
+  position: absolute;
+  top: 0;
+  width: 72px;
+  height: 52px;
+  border-radius: 50% 50% 42% 42%;
+  border: 14px solid var(--bb-ribbon);
+  box-shadow: inset 0 0 8px rgba(255, 255, 255, 0.45), 0 8px 18px rgba(0, 0, 0, 0.3);
+}
+
+.bb-loop.l {
+  left: 4px;
+  transform: rotate(-18deg);
+}
+
+.bb-loop.r {
+  right: 4px;
+  transform: rotate(18deg);
+}
+
+.bb-knot {
+  position: absolute;
+  left: 50%;
+  top: 20px;
+  width: 34px;
+  height: 28px;
+  border-radius: 50%;
+  transform: translateX(-50%);
+  background: radial-gradient(circle at 35% 30%, #fff7df, var(--bb-ribbon) 62%, color-mix(in srgb, var(--bb-ribbon) 62%, black));
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
+}
+
+.bb-tail {
+  position: absolute;
+  top: 38px;
+  width: 24px;
+  height: 56px;
+  border-radius: 0 0 6px 6px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--bb-ribbon) 75%, black), var(--bb-ribbon), color-mix(in srgb, var(--bb-ribbon) 75%, black));
+}
+
+.bb-tail.t1 {
+  left: 50px;
+  transform: rotate(22deg);
+}
+
+.bb-tail.t2 {
+  right: 50px;
+  transform: rotate(-22deg);
+}
+
+/* Untied ribbon step */
+.bb-box-wrap.is-untied .bb-bow {
+  transform: translate(-50%, -140px) scale(0.7) rotate(24deg);
+  opacity: 0;
+}
+
+.bb-box-wrap.is-untied .bb-stripe-h {
+  opacity: 0;
+  transform: translateY(-50%) scaleX(1.3);
+}
+
+.bb-box-wrap.is-untied .bb-lid {
+  transform: translateY(-14px) rotate(-2deg);
+}
+
+/* Opened lid pop step */
+.bb-box-wrap.is-opened .bb-lid {
+  transform: translate(110px, -280px) rotate(36deg) scale(0.8);
+  opacity: 0;
+}
+
+.bb-box-wrap.is-opened .bb-box {
+  transform: scale(0.88) translateY(36px);
+  opacity: 0;
+  transition: transform 0.5s ease, opacity 0.48s ease;
+}
+
+.bb-prompt {
+  position: relative;
+  z-index: 4;
+  margin-top: 8px;
+  min-height: 24px;
+  font-size: 15px;
+  letter-spacing: 0.14em;
+  color: rgba(255, 245, 224, 0.92);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.7);
+  animation: bbPulseText 1.6s ease-in-out infinite;
+}
+
+@keyframes bbPulseText {
+  0%, 100% { opacity: 0.72; transform: translateY(0); }
+  50% { opacity: 1; transform: translateY(-3px); }
+}
+
+/* Revealed collectible showcase */
+.bb-reveal {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 28px 24px;
+  width: min(420px, 92vw);
+  opacity: 0;
+  transform: scale(0.75) translateY(28px);
+  transition: all 0.52s cubic-bezier(0.22, 1.15, 0.36, 1);
+}
+
+.bb-reveal.show {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+}
+
+.bb-sunburst {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  width: 340px;
+  height: 340px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 226, 148, 0.18) 0deg 12deg, transparent 12deg 28deg);
+  mask-image: radial-gradient(circle, rgba(0, 0, 0, 1) 18%, rgba(0, 0, 0, 0) 70%);
+  -webkit-mask-image: radial-gradient(circle, rgba(0, 0, 0, 1) 18%, rgba(0, 0, 0, 0) 70%);
+  animation: loaderSpin 18s linear infinite;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.bb-rarity {
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 1px solid #ffd878;
+  font-size: 11.5px;
+  letter-spacing: 0.16em;
+  margin-bottom: 14px;
+  background: rgba(12, 16, 28, 0.65);
+}
+
+.bb-rarity.is-ssr {
+  box-shadow: 0 0 22px rgba(255, 158, 232, 0.65);
+  background: linear-gradient(90deg, rgba(255, 158, 232, 0.25), rgba(124, 238, 255, 0.25));
+}
+
+.bb-gift-art {
+  width: 172px;
+  height: 172px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 16px 36px rgba(0, 0, 0, 0.52));
+  animation: bbFloat 3.2s ease-in-out infinite;
+}
+
+.bb-gift-art svg {
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes bbFloat {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-9px) scale(1.03); }
+}
+
+.bb-gift-name {
+  margin-top: 10px;
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  color: #fffaf0;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.65);
+}
+
+.bb-gift-msg {
+  margin-top: 8px;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: rgba(255, 244, 224, 0.78);
+  max-width: 310px;
+}
+
+.bb-progress {
+  margin-top: 12px;
+  font-size: 11.5px;
+  letter-spacing: 0.12em;
+  color: var(--ui-accent);
+  opacity: 0.9;
+}
+
+.bb-actions {
+  margin-top: 22px;
+  display: flex;
+  gap: 12px;
+}
+
+.bb-btn-ghost {
+  height: 42px;
+  padding: 0 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 244, 224, 0.28);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff8ec;
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.bb-btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.bb-btn-main {
+  padding: 0 28px;
+}
+
+/* Collection Album Modal */
+.album-card {
+  width: min(520px, 94vw);
+  max-height: 82vh;
+  overflow-y: auto;
+}
+
+.album-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.album-cell {
+  padding: 10px 6px 8px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 244, 224, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.album-cell.owned.is-ssr {
+  border-color: rgba(255, 158, 232, 0.65);
+  background: linear-gradient(155deg, rgba(255, 158, 232, 0.12), rgba(124, 238, 255, 0.1));
+}
+
+.album-art {
+  width: 52px;
+  height: 52px;
+}
+
+.album-art svg {
+  width: 100%;
+  height: 100%;
+}
+
+.album-silhouette {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  color: rgba(255, 244, 224, 0.28);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.album-name {
+  font-size: 11px;
+  color: rgba(255, 248, 236, 0.85);
+}
+
+.album-cell.locked .album-name {
+  color: rgba(255, 248, 236, 0.35);
+}
+
+.album-rarity {
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  color: rgba(255, 248, 236, 0.45);
+}
