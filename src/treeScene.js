@@ -148,14 +148,17 @@ export class ChristmasTreeScene {
     this.shootingStars = [];
     this.nextShootTime = 2.6;
 
-    // Reusable firework pool
-    this.fwPoolSize = 2600;
+    // Reusable firework pool — generous capacity for grand multi-shell finales
+    this.fwPoolSize = 7200;
     this.fwCursor = 0;
     this.fwRockets = [];
+    this.fwCrackles = [];
     this.fwVel = new Float32Array(this.fwPoolSize * 3);
     this.fwMaxLife = new Float32Array(this.fwPoolSize);
     this.fwAge = new Float32Array(this.fwPoolSize);
     this.fwGravity = new Float32Array(this.fwPoolSize);
+    this.nextAmbientFirework = 4.2;
+    this.lastFireworkSfxAt = 0;
 
     // Smooth color lerp targets
     this.colorTargets = this._buildColorSet(this.currentTheme);
@@ -1109,17 +1112,25 @@ export class ChristmasTreeScene {
     this.fwGravity[i] = grav;
   }
 
-  _detonateFirework(origin, paletteHex = null, sparkCount = 185) {
+  _detonateFirework(origin, paletteHex = null, sparkCount = 240, style = null, silent = false) {
     const palette = (paletteHex || this.currentTheme.fireworks).map((h) => new THREE.Color(h));
     const c1 = palette[Math.floor(Math.random() * palette.length)];
-    const c2 = palette[Math.floor(Math.random() * palette.length)];
-    const white = new THREE.Color('#fffaf0');
+    let c2 = palette[Math.floor(Math.random() * palette.length)];
+    if (c2.equals(c1) && palette.length > 1) c2 = palette[(palette.indexOf(c1) + 1) % palette.length];
+    const vivid = (c) => c.clone().offsetHSL(0, 0.16, 0.03).multiplyScalar(1.38);
+    const col1 = vivid(c1);
+    const col2 = vivid(c2);
+    const white = new THREE.Color('#fffaf0').multiplyScalar(1.25);
+    const gold = new THREE.Color('#ffd366').multiplyScalar(1.42);
 
-    // Inner bright flash ring
-    for (let i = 0; i < Math.floor(sparkCount * 0.28); i++) {
+    const chosen = style || ['willow', 'double', 'peony'][Math.floor(Math.random() * 3)];
+
+    // Bright incandescent detonation core flash
+    const flashCount = Math.floor(sparkCount * 0.24);
+    for (let i = 0; i < flashCount; i++) {
       const theta = Math.random() * Math.PI * 2;
       const phi = Math.acos(2 * Math.random() - 1);
-      const speed = 2.1 + Math.random() * 2.6;
+      const speed = 1.6 + Math.random() * 2.8;
       this._spawnSpark(
         origin.x,
         origin.y,
@@ -1127,57 +1138,145 @@ export class ChristmasTreeScene {
         Math.sin(phi) * Math.cos(theta) * speed,
         Math.cos(phi) * speed,
         Math.sin(phi) * Math.sin(theta) * speed,
-        white,
-        4.4,
-        0.9 + Math.random() * 0.4,
-        1.15
+        i % 3 === 0 ? white : col2,
+        5.2 + Math.random() * 1.6,
+        0.9 + Math.random() * 0.35,
+        1.0
       );
     }
 
-    // Lush wide willow chrysanthemum burst with bright glowing tips
-    for (let i = 0; i < sparkCount; i++) {
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(2 * Math.random() - 1);
-      const speed = 4.2 + Math.random() * 4.8;
-      const col = i % 3 === 0 ? c2 : c1;
-      this._spawnSpark(
-        origin.x,
-        origin.y,
-        origin.z,
-        Math.sin(phi) * Math.cos(theta) * speed,
-        Math.cos(phi) * speed,
-        Math.sin(phi) * Math.sin(theta) * speed,
-        col,
-        3.2 + Math.random() * 2.4,
-        1.7 + Math.random() * 1.15,
-        2.35
-      );
+    if (chosen === 'double') {
+      // Inner jewel ring + wide contrasting outer peony ring
+      const innerN = Math.floor(sparkCount * 0.42);
+      for (let i = 0; i < innerN; i++) {
+        const theta = (i / innerN) * Math.PI * 2 + Math.random() * 0.08;
+        const tilt = (Math.random() - 0.5) * 0.35;
+        const speed = 3.2 + Math.random() * 0.9;
+        this._spawnSpark(
+          origin.x,
+          origin.y,
+          origin.z,
+          Math.cos(theta) * speed,
+          Math.sin(theta) * speed * 0.92 + tilt,
+          Math.sin(theta * 2) * 0.8 + (Math.random() - 0.5) * 0.8,
+          col2,
+          4.2 + Math.random() * 1.8,
+          1.6 + Math.random() * 0.55,
+          1.85
+        );
+      }
+      const outerN = Math.floor(sparkCount * 0.72);
+      for (let i = 0; i < outerN; i++) {
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        const speed = 5.4 + Math.random() * 2.6;
+        this._spawnSpark(
+          origin.x,
+          origin.y,
+          origin.z,
+          Math.sin(phi) * Math.cos(theta) * speed,
+          Math.cos(phi) * speed,
+          Math.sin(phi) * Math.sin(theta) * speed,
+          i % 4 === 0 ? white : col1,
+          4.5 + Math.random() * 2.4,
+          2.0 + Math.random() * 0.9,
+          2.25
+        );
+      }
+    } else if (chosen === 'willow') {
+      // Lush golden weeping willow streamers with long graceful drooping tails
+      for (let i = 0; i < sparkCount; i++) {
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        const speed = 3.4 + Math.random() * 4.8;
+        const vx = Math.sin(phi) * Math.cos(theta) * speed;
+        const vy = Math.cos(phi) * speed + 0.8;
+        const vz = Math.sin(phi) * Math.sin(theta) * speed;
+        const col = i % 3 === 0 ? gold : i % 3 === 1 ? col1 : col2;
+        this._spawnSpark(
+          origin.x,
+          origin.y,
+          origin.z,
+          vx,
+          vy,
+          vz,
+          col,
+          4.4 + Math.random() * 2.6,
+          2.35 + Math.random() * 1.15,
+          2.55
+        );
+      }
+    } else {
+      // Classic lush chrysanthemum peony burst
+      for (let i = 0; i < sparkCount; i++) {
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        const speed = 4.0 + Math.random() * 4.8;
+        const col = i % 3 === 0 ? col2 : col1;
+        this._spawnSpark(
+          origin.x,
+          origin.y,
+          origin.z,
+          Math.sin(phi) * Math.cos(theta) * speed,
+          Math.cos(phi) * speed,
+          Math.sin(phi) * Math.sin(theta) * speed,
+          col,
+          4.4 + Math.random() * 2.6,
+          1.95 + Math.random() * 1.1,
+          2.3
+        );
+      }
     }
 
-    if (this.callbacks.onFireworkBurst) this.callbacks.onFireworkBurst();
+    // Delayed secondary micro-crackle star pops drifting around the bloom perimeter
+    const crackleCount = sparkCount >= 180 ? 5 : 2;
+    for (let k = 0; k < crackleCount; k++) {
+      const a = Math.random() * Math.PI * 2;
+      const rr = 1.6 + Math.random() * 1.6;
+      this.fwCrackles.push({
+        pos: new THREE.Vector3(origin.x + Math.cos(a) * rr, origin.y + (Math.random() - 0.35) * 1.6, origin.z + Math.sin(a) * rr * 0.6),
+        delay: 0.42 + Math.random() * 0.45,
+        col: k % 2 === 0 ? white : c2,
+      });
+    }
+
+    if (!silent && this.callbacks.onFireworkBurst) {
+      const now = performance.now();
+      if (now - this.lastFireworkSfxAt > 170) {
+        this.lastFireworkSfxAt = now;
+        this.callbacks.onFireworkBurst();
+      }
+    }
   }
 
-  launchFireworks(volley = 3) {
-    // Frame the tree symmetrically inside both portrait/square and widescreen viewports
+  launchFireworks(volley = 6) {
+    // Grand staggered multi-layer finale framing BOTH sides and the crown of the tree
     const presets = [
-      { x: -3.6, y: 8.6, z: -3.6, delay: 0.0 },
-      { x: 3.6, y: 9.0, z: -3.8, delay: 0.12 },
-      { x: 0.0, y: 10.2, z: -4.8, delay: 0.28 },
+      { x: -4.2, y: 8.6, z: -3.8, delay: 0.0, size: 250, style: 'willow' },
+      { x: 4.3, y: 9.0, z: -4.0, delay: 0.14, size: 250, style: 'double' },
+      { x: -2.4, y: 10.6, z: -4.6, delay: 0.38, size: 220, style: 'peony' },
+      { x: 2.5, y: 10.8, z: -4.5, delay: 0.56, size: 220, style: 'willow' },
+      { x: 0.0, y: 11.4, z: -5.2, delay: 0.85, size: 280, style: 'double' },
+      { x: -5.0, y: 9.6, z: -5.0, delay: 1.12, size: 230, style: 'peony' },
+      { x: 5.1, y: 9.4, z: -5.2, delay: 1.24, size: 230, style: 'willow' },
     ];
     for (let v = 0; v < volley; v++) {
       const p = presets[v % presets.length];
       const start = new THREE.Vector3(
-        p.x + (Math.random() - 0.5) * 0.9,
-        0.6,
-        p.z - Math.random() * 1.0
+        p.x + (Math.random() - 0.5) * 0.8,
+        0.5,
+        p.z - Math.random() * 0.8
       );
-      const targetY = p.y + (Math.random() - 0.5) * 0.8;
+      const targetY = p.y + (Math.random() - 0.5) * 0.7;
       this.fwRockets.push({
         pos: start,
-        vel: new THREE.Vector3((Math.random() - 0.5) * 0.5, 14.2 + Math.random() * 1.8, (Math.random() - 0.5) * 0.5),
+        vel: new THREE.Vector3((Math.random() - 0.5) * 0.45, 14.5 + Math.random() * 1.9, (Math.random() - 0.5) * 0.45),
         targetY,
         delay: p.delay,
-        col: new THREE.Color(this.currentTheme.warm),
+        sparkCount: p.size,
+        style: p.style,
+        silent: false,
+        col: new THREE.Color(this.currentTheme.fireworks[v % this.currentTheme.fireworks.length]),
       });
     }
   }
@@ -1432,7 +1531,7 @@ export class ChristmasTreeScene {
       if (hitTree) {
         this.triggerRipple();
       } else if (isDoubleTap) {
-        this.launchFireworks(3);
+        this.launchFireworks(6);
       } else {
         // Gentle ripple when tapping ground/sky
         this.rippleRadius = 0.6;
@@ -1441,12 +1540,12 @@ export class ChristmasTreeScene {
     };
 
     this._onDblClick = (e) => {
-      // Desktop double-click anywhere in sky launches fireworks
+      // Desktop double-click anywhere in sky launches grand fireworks finale
       this.pointerNDC.x = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
       this.pointerNDC.y = -(e.clientY / Math.max(1, window.innerHeight)) * 2 + 1;
       this.raycaster.setFromCamera(this.pointerNDC, this.camera);
       const hitTree = this.raycaster.intersectObject(this.hitCone, false).length > 0;
-      if (!hitTree) this.launchFireworks(3);
+      if (!hitTree) this.launchFireworks(6);
     };
 
     window.addEventListener('resize', this._onResize);
@@ -1722,7 +1821,27 @@ export class ChristmasTreeScene {
       if (ss.age >= ss.maxAge) this.shootingStars.splice(i, 1);
     }
 
-    // Firework rockets climbing into the sky
+    // Subtle ambient festival fireworks gently blooming every few seconds
+    if (t > this.nextAmbientFirework) {
+      this.nextAmbientFirework = t + 4.8 + Math.random() * 3.6;
+      const side = Math.random() > 0.5 ? 1 : -1;
+      const burstCount = Math.random() > 0.45 ? 2 : 1;
+      for (let b = 0; b < burstCount; b++) {
+        const s = b === 0 ? side : -side;
+        this.fwRockets.push({
+          pos: new THREE.Vector3(s * (3.2 + Math.random() * 2.2), 0.6, -4.8 - Math.random() * 3.0),
+          vel: new THREE.Vector3((Math.random() - 0.5) * 0.5, 13.8 + Math.random() * 1.6, 0),
+          targetY: 8.6 + Math.random() * 2.8,
+          delay: b * 0.28,
+          sparkCount: 165,
+          style: b === 0 ? 'willow' : 'double',
+          silent: true,
+          col: new THREE.Color(this.currentTheme.fireworks[Math.floor(Math.random() * this.currentTheme.fireworks.length)]),
+        });
+      }
+    }
+
+    // Firework rockets climbing into the sky with lush golden comet tails
     for (let i = this.fwRockets.length - 1; i >= 0; i--) {
       const rk = this.fwRockets[i];
       if (rk.delay > 0) {
@@ -1732,24 +1851,50 @@ export class ChristmasTreeScene {
       rk.pos.addScaledVector(rk.vel, dt);
       rk.vel.y -= 2.4 * dt;
 
-      for (let s = 0; s < 3; s++) {
+      for (let s = 0; s < 4; s++) {
         this._spawnSpark(
-          rk.pos.x + (Math.random() - 0.5) * 0.08,
+          rk.pos.x + (Math.random() - 0.5) * 0.1,
           rk.pos.y,
-          rk.pos.z + (Math.random() - 0.5) * 0.08,
-          (Math.random() - 0.5) * 0.4,
-          -1.2,
-          (Math.random() - 0.5) * 0.4,
+          rk.pos.z + (Math.random() - 0.5) * 0.1,
+          (Math.random() - 0.5) * 0.55,
+          -1.4,
+          (Math.random() - 0.5) * 0.55,
           rk.col,
-          2.2,
-          0.42,
-          1.2
+          2.6 + Math.random() * 0.8,
+          0.52,
+          1.1
         );
       }
 
       if (rk.pos.y >= rk.targetY || rk.vel.y <= 1.2) {
-        this._detonateFirework(rk.pos);
+        this._detonateFirework(rk.pos, null, rk.sparkCount || 220, rk.style || null, rk.silent || false);
         this.fwRockets.splice(i, 1);
+      }
+    }
+
+    // Secondary crackling glitter pops around fading bursts
+    for (let i = this.fwCrackles.length - 1; i >= 0; i--) {
+      const ck = this.fwCrackles[i];
+      ck.delay -= dt;
+      if (ck.delay <= 0) {
+        for (let s = 0; s < 16; s++) {
+          const theta = Math.random() * Math.PI * 2;
+          const phi = Math.acos(2 * Math.random() - 1);
+          const speed = 1.2 + Math.random() * 2.0;
+          this._spawnSpark(
+            ck.pos.x,
+            ck.pos.y,
+            ck.pos.z,
+            Math.sin(phi) * Math.cos(theta) * speed,
+            Math.cos(phi) * speed,
+            Math.sin(phi) * Math.sin(theta) * speed,
+            ck.col,
+            2.4 + Math.random() * 1.4,
+            0.65 + Math.random() * 0.35,
+            1.6
+          );
+        }
+        this.fwCrackles.splice(i, 1);
       }
     }
 
@@ -1776,7 +1921,7 @@ export class ChristmasTreeScene {
       posArr[i * 3 + 1] += this.fwVel[i * 3 + 1] * dt;
       posArr[i * 3 + 2] += this.fwVel[i * 3 + 2] * dt;
 
-      lifeArr[i] = Math.pow(1 - u, 1.45);
+      lifeArr[i] = Math.pow(1 - u, 1.05);
     }
 
     if (dirty) {

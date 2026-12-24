@@ -175,9 +175,9 @@ btnAudio.addEventListener('click', () => {
   showToast(on ? '♪ 音乐盒已开启 · 静夜星歌' : '♪ 音乐盒已暂停', 2000);
 });
 
-// Fireworks trigger
+// Fireworks trigger — grand multi-shell finale
 btnFirework.addEventListener('click', () => {
-  treeScene.launchFireworks(3);
+  treeScene.launchFireworks(7);
   gestureHintEl.classList.add('dimmed');
 });
 
@@ -260,6 +260,6 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     treeScene.triggerRipple();
   } else if (e.key === 'f' || e.key === 'F') {
-    treeScene.launchFireworks(3);
+    treeScene.launchFireworks(7);
   }
 });

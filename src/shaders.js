@@ -488,7 +488,7 @@ export const STARFIELD_FRAGMENT_SHADER = /* glsl */ `
   }
 `;
 
-// Firework & spark particles
+// Firework & spark particles — vibrant HDR glow for lush blooms
 export const SPARK_VERTEX_SHADER = /* glsl */ `
   uniform float uPixelRatio;
   attribute float aSize;
@@ -502,8 +502,8 @@ export const SPARK_VERTEX_SHADER = /* glsl */ `
     vLife = aLife;
     vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * mvPos;
-    float distAtten = 280.0 / max(1.5, -mvPos.z);
-    gl_PointSize = clamp(aSize * uPixelRatio * distAtten * 0.055 * (0.4 + 0.8 * aLife), 0.0, 36.0);
+    float distAtten = 300.0 / max(1.5, -mvPos.z);
+    gl_PointSize = clamp(aSize * uPixelRatio * distAtten * 0.068 * (0.45 + 0.85 * aLife), 0.0, 48.0);
   }
 `;
 
@@ -515,8 +515,8 @@ export const SPARK_FRAGMENT_SHADER = /* glsl */ `
     vec2 uv = gl_PointCoord - 0.5;
     float d = length(uv);
     if (d > 0.5) discard;
-    float core = exp(-d * d * 20.0);
-    float halo = exp(-d * d * 5.2) * 0.6;
-    gl_FragColor = vec4(vColor * (1.1 + core * 0.5), (core + halo) * smoothstep(0.5, 0.08, d) * vLife);
+    float core = exp(-d * d * 18.0);
+    float halo = exp(-d * d * 4.5) * 0.72;
+    gl_FragColor = vec4(vColor * (1.35 + core * 0.55), (core + halo) * smoothstep(0.5, 0.06, d) * min(1.0, vLife * 1.15));
   }
 `;
