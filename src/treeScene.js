@@ -1697,17 +1697,26 @@ export class ChristmasTreeScene {
   }
 
   _initTextFireworks() {
-    this.textFwMax = 2000;
+    // Dedicated massive 3400-spark choreography layer:
+    // 7 huge rockets detonate across the vast sky BEHIND the tree, bloom wide open,
+    // then ALL exploded sparks swirl gracefully together to form the blessing text!
+    this.textFwMax = 3400;
     this.textFwActive = false;
     this.textFwAge = 0;
     this.textFwCount = 0;
-    this.textFwRocketsDone = false;
+    this.textFwBursted = false;
+    this.textFwConverging = false;
     this.textFwMessage = '';
+    this.textFwRocketOrigins = [];
 
-    this.textFwTargets = new Float32Array(this.textFwMax * 3);
-    this.textFwStarts = new Float32Array(this.textFwMax * 3);
-    this.textFwDrift = new Float32Array(this.textFwMax * 3);
+    this.textFwOrigins = new Float32Array(this.textFwMax * 3);     // Which rocket burst this spark exploded from
+    this.textFwBurstVel = new Float32Array(this.textFwMax * 3);    // Natural 3D spherical explosion velocity
+    this.textFwBurstPos = new Float32Array(this.textFwMax * 3);    // Snapshot position when magnetic swirl starts
+    this.textFwSwirlCtrl = new Float32Array(this.textFwMax * 3);   // Quadratic Bezier curve swirl control point
+    this.textFwTargets = new Float32Array(this.textFwMax * 3);     // Exact letter stroke target in vast sky
+    this.textFwDrift = new Float32Array(this.textFwMax * 3);       // Graceful willow fade drift
     this.textFwPhase = new Float32Array(this.textFwMax);
+    this.textFwDelay = new Float32Array(this.textFwMax);           // Staggered arrival curve per spark
 
     const pos = new Float32Array(this.textFwMax * 3);
     const size = new Float32Array(this.textFwMax);
@@ -1726,7 +1735,7 @@ export class ChristmasTreeScene {
       fragmentShader: SPARK_FRAGMENT_SHADER,
       transparent: true,
       depthWrite: false,
-      depthTest: false, // Always crisp and legible soaring cleanly above the star & aurora
+      depthTest: true, // Lives authentically in the vast midnight sky BEHIND the tree!
       blending: THREE.AdditiveBlending,
       uniforms: {
         uPixelRatio: { value: this.pixelRatio },
@@ -1734,7 +1743,7 @@ export class ChristmasTreeScene {
     });
     this.textFwPoints = new THREE.Points(geo, this.textFwMat);
     this.textFwPoints.frustumCulled = false;
-    this.textFwPoints.renderOrder = 20;
+    this.textFwPoints.renderOrder = 2;
     this.scene.add(this.textFwPoints);
   }
 
@@ -1742,8 +1751,8 @@ export class ChristmasTreeScene {
     const clean = (rawText || '圣诞快乐').trim().slice(0, 20) || '圣诞快乐';
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
-    canvas.width = 1024;
-    canvas.height = 360;
+    canvas.width = 1200;
+    canvas.height = 420;
 
     // Split long phrases gracefully onto 2 balanced lines for crisp readability
     let lines = [clean];
@@ -1760,16 +1769,15 @@ export class ChristmasTreeScene {
       }
     }
 
-    const fontSize = lines.length === 2 ? 128 : visualLen <= 6 ? 168 : visualLen <= 10 ? 136 : 108;
+    const fontSize = lines.length === 2 ? 148 : visualLen <= 6 ? 196 : visualLen <= 10 ? 156 : 124;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = `700 ${fontSize}px "Noto Serif SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`;
 
-    // Slight bold outline fill so Chinese strokes stay solid & legible in particles
     ctx.lineJoin = 'round';
-    ctx.lineWidth = Math.max(4, fontSize * 0.045);
+    ctx.lineWidth = Math.max(5, fontSize * 0.045);
     ctx.strokeStyle = '#ffffff';
 
     if (lines.length === 1) {
@@ -1785,7 +1793,6 @@ export class ChristmasTreeScene {
 
     const img = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
     const rawPts = [];
-    // Measure tight bounding box while collecting candidate stroke pixels
     const step = 4;
     let minX = canvas.width;
     let maxX = 0;
@@ -1807,8 +1814,8 @@ export class ChristmasTreeScene {
 
     if (rawPts.length === 0) return [];
 
-    // Downsample evenly to fit nicely inside our GPU buffer (~1400–1800 crisp glowing dots)
-    const targetMax = Math.min(this.textFwMax, 1750);
+    // Sample densely across our 3400-spark sky buffer so the grand sky calligraphy looks rich & continuous
+    const targetMax = Math.min(this.textFwMax, 3100);
     const stride = Math.max(1, rawPts.length / targetMax);
     const sampled = [];
     const spanX = Math.max(1, maxX - minX);
@@ -1816,23 +1823,25 @@ export class ChristmasTreeScene {
     const cx = (minX + maxX) * 0.5;
     const cy = (minY + maxY) * 0.5;
 
-    // Compact crisp calligraphy scale that fits cleanly ABOVE the top star without colliding with header or halo
-    const aspectScale = Math.min(1.12, Math.max(0.7, this.camera.aspect * 0.94));
-    const worldMaxW = (lines.length === 2 ? 7.6 : 8.2) * aspectScale;
-    const worldMaxH = lines.length === 2 ? 2.4 : 1.52;
+    // Vast sky-backdrop sizing scaled cleanly by aspect ratio so it stretches majestically behind the tree
+    const aspectScale = Math.min(1.22, Math.max(0.76, this.camera.aspect * 0.96));
+    const worldMaxW = (lines.length === 2 ? 15.2 : 16.4) * aspectScale;
+    const worldMaxH = lines.length === 2 ? 4.8 : 3.2;
     const scale = Math.min(worldMaxW / spanX, worldMaxH / spanY);
 
     for (let i = 0; i < rawPts.length && sampled.length < targetMax; i += stride) {
       const [px, py] = rawPts[Math.floor(i)];
       sampled.push([
-        (px - cx) * scale + (Math.random() - 0.5) * 0.02,
-        -(py - cy) * scale + (Math.random() - 0.5) * 0.02,
+        (px - cx) * scale + (Math.random() - 0.5) * 0.04,
+        -(py - cy) * scale + (Math.random() - 0.5) * 0.04,
       ]);
     }
     return sampled;
   }
 
-  // Launch flanking fireworks + golden sky-text fireworks forming the user's blessing!
+  // Grand K-drama proposal fireworks show:
+  // 7 huge rockets soar across the vast sky BEHIND the tree, ALL explode wide into blooming fireworks,
+  // then EVERY SINGLE spark swirls together across the night sky to spell the blessing!
   launchTextFirework(text) {
     const clean = (text || '圣诞快乐').trim().slice(0, 20) || '圣诞快乐';
     const pts = this._sampleTextFireworkPoints(clean);
@@ -1842,27 +1851,54 @@ export class ChristmasTreeScene {
     this.textFwCount = pts.length;
     this.textFwActive = true;
     this.textFwAge = 0;
-    this.textFwRocketsDone = false;
+    this.textFwBursted = false;
+    this.textFwConverging = false;
+
+    // Pause auto-rotation for the entire K-drama sky show so the camera frames the blessing dead-center!
+    this.controls.autoRotate = false;
+    this.lastInteractTime = this.elapsed + 12.0;
+
+    // Quiet random ambient fireworks so 100% of the sky belongs to this proposal moment
+    this.nextAmbientFirework = this.elapsed + 12.5;
+    if (this.callbacks.onSkyShowState) this.callbacks.onSkyShowState(true);
 
     const colArr = this.textFwGeo.attributes.aColor.array;
     const sizeArr = this.textFwGeo.attributes.aSize.array;
     const lifeArr = this.textFwGeo.attributes.aLife.array;
 
-    const palette = this.currentTheme.fireworks.map((h) => new THREE.Color(h).offsetHSL(0, 0.14, 0.04));
-    const gold = new THREE.Color('#ffd56b').multiplyScalar(1.18);
-    const ivory = new THREE.Color('#fff5dd').multiplyScalar(1.06);
+    const palette = this.currentTheme.fireworks.map((h) => new THREE.Color(h).offsetHSL(0, 0.16, 0.04));
+    const gold = new THREE.Color('#ffd970').multiplyScalar(1.18);
+    const ivory = new THREE.Color('#fff5e0').multiplyScalar(1.06);
 
-    // Build camera-facing anchor soaring cleanly in open sky above the tree star
+    // Anchor on the vast wide sky backdrop DEEP BEHIND the tree & star crown!
     const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
     const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
 
     const center = this.controls.target.clone()
-      .addScaledVector(up, 5.75)
-      .addScaledVector(forward, -1.8);
+      .addScaledVector(up, 9.2)
+      .addScaledVector(forward, 13.5);
 
     this.textFwCenter = center.clone();
+    this.textFwRight = right.clone();
+    this.textFwUp = up.clone();
 
+    // 7 grand explosion centers spanning the entire wide sky behind the tree (left, mid, high, right)
+    const burstSpecs = [
+      { rx: -8.6, ry: -0.6 },
+      { rx: -5.4, ry: 2.2 },
+      { rx: -2.4, ry: -1.8 },
+      { rx: 0.0, ry: 1.6 },
+      { rx: 2.6, ry: -1.6 },
+      { rx: 5.5, ry: 2.1 },
+      { rx: 8.6, ry: -0.5 },
+    ];
+    this.textFwRocketOrigins = burstSpecs.map((b) =>
+      center.clone().addScaledVector(right, b.rx).addScaledVector(up, b.ry)
+    );
+
+    // Assign every single target letter spark to the nearest/chosen sky explosion origin so the
+    // whole sky bursts open and THEN smoothly pours inward from every burst into the words!
     for (let i = 0; i < this.textFwMax; i++) {
       if (i < pts.length) {
         const [lx, ly] = pts[i];
@@ -1874,29 +1910,41 @@ export class ChristmasTreeScene {
         this.textFwTargets[i * 3 + 1] = worldTarget.y;
         this.textFwTargets[i * 3 + 2] = worldTarget.z;
 
-        // Start from detonation origin cluster (center above tree)
-        const burstJit = (Math.random() - 0.5) * 0.4;
-        this.textFwStarts[i * 3] = center.x + burstJit;
-        this.textFwStarts[i * 3 + 1] = center.y + burstJit * 0.5;
-        this.textFwStarts[i * 3 + 2] = center.z + (Math.random() - 0.5) * 0.3;
+        // Spread spark origins across all 7 giant sky explosions (biased slightly near matching side for graceful flow)
+        const desiredIdx = Math.min(
+          burstSpecs.length - 1,
+          Math.max(0, Math.floor(((lx + 9.0) / 18.0) * burstSpecs.length + (Math.random() - 0.5) * 2.2))
+        );
+        const origin = this.textFwRocketOrigins[desiredIdx];
+        this.textFwOrigins[i * 3] = origin.x;
+        this.textFwOrigins[i * 3 + 1] = origin.y;
+        this.textFwOrigins[i * 3 + 2] = origin.z;
 
-        // Gentle willow drift directions during final fadeout
-        this.textFwDrift[i * 3] = (Math.random() - 0.5) * 0.9;
-        this.textFwDrift[i * 3 + 1] = -(0.6 + Math.random() * 1.4);
-        this.textFwDrift[i * 3 + 2] = (Math.random() - 0.5) * 0.7;
+        // Big gorgeous 3D spherical burst velocity so Act II genuinely looks like HUGE sky fireworks!
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        const speed = 3.2 + Math.random() * 6.8;
+        this.textFwBurstVel[i * 3] = Math.sin(phi) * Math.cos(theta) * speed;
+        this.textFwBurstVel[i * 3 + 1] = Math.cos(phi) * speed * 0.92;
+        this.textFwBurstVel[i * 3 + 2] = Math.sin(phi) * Math.sin(theta) * speed * 0.65;
+
+        // Graceful willow drift directions for the final dissolve
+        this.textFwDrift[i * 3] = (Math.random() - 0.5) * 1.4;
+        this.textFwDrift[i * 3 + 1] = -(1.2 + Math.random() * 2.4);
+        this.textFwDrift[i * 3 + 2] = (Math.random() - 0.5) * 0.8;
 
         this.textFwPhase[i] = Math.random() * Math.PI * 2;
+        this.textFwDelay[i] = Math.random() * 0.28; // organic flowing cascade convergence
 
-        // Rich golden/ivory/theme gradient sweeping left-to-right across the blessing
-        const pCol = palette[i % palette.length].clone().multiplyScalar(1.36);
-        const mixR = (i / Math.max(1, pts.length));
-        const finalCol = mixR % 0.35 < 0.16 ? gold : mixR % 0.35 < 0.28 ? ivory : pCol;
+        // Rich jewel/gold/ivory colors during explosion, glowing warm champagne-gold when converged
+        const pCol = palette[desiredIdx % palette.length].clone().multiplyScalar(1.18);
+        const ratio = Math.random();
+        const finalCol = ratio < 0.44 ? gold : ratio < 0.64 ? ivory : pCol;
         colArr[i * 3] = finalCol.r;
         colArr[i * 3 + 1] = finalCol.g;
         colArr[i * 3 + 2] = finalCol.b;
 
-        // Refined dot sizing keeps every Chinese stroke crisp without merging into white blur
-        sizeArr[i] = 2.35 + Math.random() * 0.75;
+        sizeArr[i] = 3.4 + Math.random() * 2.2;
         lifeArr[i] = 0;
       } else {
         lifeArr[i] = 0;
@@ -1908,20 +1956,24 @@ export class ChristmasTreeScene {
     this.textFwGeo.attributes.aSize.needsUpdate = true;
     this.textFwGeo.attributes.aLife.needsUpdate = true;
 
-    // Fire 3 rising golden lead rockets immediately + celebratory flanking shells!
-    this.launchFireworks(4);
-    for (let r = -1; r <= 1; r++) {
+    // Launch all 7 real rising golden rockets shooting across the huge sky behind the tree!
+    this.textFwRocketOrigins.forEach((dest, idx) => {
+      const startPos = dest.clone().addScaledVector(up, -12.5);
+      const flightTime = 0.92;
+      const vx = (dest.x - startPos.x) / flightTime;
+      const vy = (dest.y - startPos.y) / flightTime + 1.2 * flightTime;
+      const vz = (dest.z - startPos.z) / flightTime;
       this.fwRockets.push({
-        pos: new THREE.Vector3(center.x + r * 2.2, 0.8, center.z),
-        vel: new THREE.Vector3(-r * 2.1, 14.5, 0),
-        targetY: center.y,
-        delay: 0.0,
-        sparkCount: 65,
+        pos: startPos,
+        vel: new THREE.Vector3(vx, vy, vz),
+        targetY: dest.y,
+        delay: Math.abs(idx - 3) * 0.055,
+        sparkCount: 42,
         style: 'peony',
-        silent: r !== 0,
-        col: new THREE.Color('#ffe088'),
+        silent: idx % 2 !== 0,
+        col: new THREE.Color(this.currentTheme.fireworks[idx % this.currentTheme.fireworks.length]),
       });
-    }
+    });
 
     if (this.callbacks.onTextFirework) this.callbacks.onTextFirework(clean);
   }
@@ -1930,84 +1982,145 @@ export class ChristmasTreeScene {
     if (!this.textFwActive) return;
     this.textFwAge += dt;
 
-    const launchDelay = 0.72; // Rockets ascend first, THEN text explodes into view
-    const expandDur = 0.85;
-    const holdDur = 4.6;
-    const fadeDur = 2.0;
+    const launchDur = 0.95;    // Act I: 7 huge rockets roar up into the vast night sky
+    const explodeDur = 1.05;   // Act II: ALL 7 explode wide open across the whole sky backdrop!
+    const swirlDur = 1.55;     // Act III: ALL exploded sparks magnetically swirl & converge into the blessing!
+    const holdDur = 5.4;       // Act IV: Grand sky blessing glows & twinkles behind the tree
+    const fadeDur = 2.4;       // Act V: Melts slowly into golden willow rain
 
     const age = this.textFwAge;
     const posArr = this.textFwGeo.attributes.position.array;
     const lifeArr = this.textFwGeo.attributes.aLife.array;
     const sizeArr = this.textFwGeo.attributes.aSize.array;
 
-    if (age < launchDelay) {
-      // Waiting for rising salvo rockets to reach apex
-      return;
-    }
+    if (age < launchDur) return;
 
-    const u = age - launchDelay;
+    const u = age - launchDur;
 
-    // One-time golden boom shimmer when the text first pops open
-    if (!this.textFwRocketsDone) {
-      this.textFwRocketsDone = true;
-      this.sparkleBoost = 1.25;
+    // Start Act II: Ignite all 7 giant blooms simultaneously!
+    if (!this.textFwBursted) {
+      this.textFwBursted = true;
+      this.sparkleBoost = 1.35;
+      for (let i = 0; i < this.textFwCount; i++) {
+        const i3 = i * 3;
+        posArr[i3] = this.textFwOrigins[i3];
+        posArr[i3 + 1] = this.textFwOrigins[i3 + 1];
+        posArr[i3 + 2] = this.textFwOrigins[i3 + 2];
+        lifeArr[i] = 1.0;
+      }
       if (this.callbacks.onFireworkBurst) this.callbacks.onFireworkBurst();
     }
 
-    if (u >= expandDur + holdDur + fadeDur) {
+    const totalDur = explodeDur + swirlDur + holdDur + fadeDur;
+    if (u >= totalDur) {
       this.textFwActive = false;
       for (let i = 0; i < this.textFwMax; i++) lifeArr[i] = 0;
       this.textFwGeo.attributes.aLife.needsUpdate = true;
+      if (this.callbacks.onSkyShowState) this.callbacks.onSkyShowState(false);
       return;
     }
 
-    for (let i = 0; i < this.textFwCount; i++) {
-      const i3 = i * 3;
-      const ph = this.textFwPhase[i];
-      if (u < expandDur) {
-        // Springy cubic burst outward into exact letter strokes
-        const p = u / expandDur;
-        const ease = 1 - Math.pow(1 - p, 3.2);
-        posArr[i3] = THREE.MathUtils.lerp(this.textFwStarts[i3], this.textFwTargets[i3], ease);
-        posArr[i3 + 1] = THREE.MathUtils.lerp(this.textFwStarts[i3 + 1], this.textFwTargets[i3 + 1], ease);
-        posArr[i3 + 2] = THREE.MathUtils.lerp(this.textFwStarts[i3 + 2], this.textFwTargets[i3 + 2], ease);
-        lifeArr[i] = Math.min(1, p * 1.8);
-      } else if (u < expandDur + holdDur) {
-        // Shimmering hold — subtle living sparkle shimmer across characters
-        const breath = Math.sin(t * 2.6 + ph) * 0.025;
-        const wave = 0.8 + 0.25 * Math.sin(t * 3.8 - this.textFwTargets[i3] * 0.65);
+    // Snapshot exact exploded positions & compute graceful sweeping Bezier swirl arcs as Act III begins!
+    if (u >= explodeDur && !this.textFwConverging) {
+      this.textFwConverging = true;
+      if (this.callbacks.onSkyConvergence) this.callbacks.onSkyConvergence();
+
+      for (let i = 0; i < this.textFwCount; i++) {
+        const i3 = i * 3;
+        const sx = posArr[i3];
+        const sy = posArr[i3 + 1];
+        const sz = posArr[i3 + 2];
+        this.textFwBurstPos[i3] = sx;
+        this.textFwBurstPos[i3 + 1] = sy;
+        this.textFwBurstPos[i3 + 2] = sz;
+
+        const tx = this.textFwTargets[i3];
+        const ty = this.textFwTargets[i3 + 1];
+        const tz = this.textFwTargets[i3 + 2];
+        // Perpendicular swirl offset for gorgeous sweeping ribbon-like convergence across the sky
+        const dx = tx - sx;
+        const dy = ty - sy;
+        const swirlSide = i % 2 === 0 ? 1 : -1;
+        this.textFwSwirlCtrl[i3] = (sx + tx) * 0.5 - dy * 0.34 * swirlSide;
+        this.textFwSwirlCtrl[i3 + 1] = (sy + ty) * 0.5 + dx * 0.24 * swirlSide + 0.8;
+        this.textFwSwirlCtrl[i3 + 2] = (sz + tz) * 0.5 + (Math.random() - 0.5) * 1.4;
+      }
+    }
+
+    if (u < explodeDur) {
+      // Act II — Genuine 3D spherical firework expansion with air drag & gentle gravity!
+      const drag = Math.pow(0.28, dt);
+      for (let i = 0; i < this.textFwCount; i++) {
+        const i3 = i * 3;
+        this.textFwBurstVel[i3] *= drag;
+        this.textFwBurstVel[i3 + 1] = this.textFwBurstVel[i3 + 1] * drag - 1.65 * dt;
+        this.textFwBurstVel[i3 + 2] *= drag;
+        posArr[i3] += this.textFwBurstVel[i3] * dt;
+        posArr[i3 + 1] += this.textFwBurstVel[i3 + 1] * dt;
+        posArr[i3 + 2] += this.textFwBurstVel[i3 + 2] * dt;
+
+        lifeArr[i] = 0.85 + 0.15 * Math.sin(t * 8.0 + this.textFwPhase[i]);
+        sizeArr[i] = 6.2 + 2.0 * (1 - u / explodeDur);
+
+        // Soft trailing sparks during explosion for ultra-rich sky volume
+        if (Math.random() < 0.0025) {
+          this._spawnSpark(
+            posArr[i3], posArr[i3 + 1], posArr[i3 + 2],
+            this.textFwBurstVel[i3] * 0.08, this.textFwBurstVel[i3 + 1] * 0.08 - 0.5, 0,
+            new THREE.Color('#ffdb85'), 2.8, 0.55, 1.4
+          );
+        }
+      }
+    } else if (u < explodeDur + swirlDur) {
+      // Act III — Romantic quadratic Bezier swirl pulling ALL sky sparks into the blessing words!
+      const baseP = (u - explodeDur) / swirlDur;
+      for (let i = 0; i < this.textFwCount; i++) {
+        const i3 = i * 3;
+        const d = this.textFwDelay[i];
+        const p = Math.min(1, Math.max(0, (baseP - d * 0.55) / (1 - d * 0.55)));
+        const ease = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+        const inv = 1 - ease;
+
+        posArr[i3] = inv * inv * this.textFwBurstPos[i3] + 2 * inv * ease * this.textFwSwirlCtrl[i3] + ease * ease * this.textFwTargets[i3];
+        posArr[i3 + 1] = inv * inv * this.textFwBurstPos[i3 + 1] + 2 * inv * ease * this.textFwSwirlCtrl[i3 + 1] + ease * ease * this.textFwTargets[i3 + 1];
+        posArr[i3 + 2] = inv * inv * this.textFwBurstPos[i3 + 2] + 2 * inv * ease * this.textFwSwirlCtrl[i3 + 2] + ease * ease * this.textFwTargets[i3 + 2];
+
+        lifeArr[i] = 0.88 + 0.12 * Math.sin(t * 7.0 + this.textFwPhase[i]);
+        sizeArr[i] = THREE.MathUtils.lerp(6.4, 4.6, ease);
+      }
+    } else if (u < explodeDur + swirlDur + holdDur) {
+      // Act IV — Shimmering cinematic hold across the vast sky behind the tree!
+      for (let i = 0; i < this.textFwCount; i++) {
+        const i3 = i * 3;
+        const ph = this.textFwPhase[i];
+        const breath = Math.sin(t * 2.3 + ph) * 0.03;
+        const wave = 0.78 + 0.28 * Math.sin(t * 3.4 - this.textFwTargets[i3] * 0.42);
         posArr[i3] = this.textFwTargets[i3] + breath * 0.4;
         posArr[i3 + 1] = this.textFwTargets[i3 + 1] + breath;
         posArr[i3 + 2] = this.textFwTargets[i3 + 2];
         lifeArr[i] = Math.min(1.0, wave);
+        sizeArr[i] = 3.9 + 0.7 * Math.sin(t * 4.2 + ph);
 
-        // Occasional delicate dripping golden ember falling off the glowing letters
-        if (Math.random() < 0.00055) {
+        // Occasional delicate golden ember dripping off the glowing letters
+        if (Math.random() < 0.0005) {
           this._spawnSpark(
-            posArr[i3],
-            posArr[i3 + 1],
-            posArr[i3 + 2],
-            (Math.random() - 0.5) * 0.3,
-            -0.6 - Math.random() * 0.6,
-            (Math.random() - 0.5) * 0.2,
-            new THREE.Color('#ffda7c').multiplyScalar(1.2),
-            2.4,
-            0.9,
-            1.4
+            posArr[i3], posArr[i3 + 1], posArr[i3 + 2],
+            (Math.random() - 0.5) * 0.35, -0.8 - Math.random() * 0.8, 0,
+            new THREE.Color('#ffda7c').multiplyScalar(1.25), 2.8, 1.05, 1.5
           );
         }
-      } else {
-        // Graceful willow fadeout drifting slowly downward
-        const fp = (u - expandDur - holdDur) / fadeDur;
-        const e = fp * fp;
-        posArr[i3] = this.textFwTargets[i3] + this.textFwDrift[i3] * e * 1.6;
-        posArr[i3 + 1] = this.textFwTargets[i3 + 1] + this.textFwDrift[i3 + 1] * e * 2.1;
+      }
+    } else {
+      // Act V — Graceful romantic willow rain fadeout
+      const fp = (u - explodeDur - swirlDur - holdDur) / fadeDur;
+      const e = fp * fp;
+      for (let i = 0; i < this.textFwCount; i++) {
+        const i3 = i * 3;
+        posArr[i3] = this.textFwTargets[i3] + this.textFwDrift[i3] * e * 2.2;
+        posArr[i3 + 1] = this.textFwTargets[i3 + 1] + this.textFwDrift[i3 + 1] * e * 2.6;
         posArr[i3 + 2] = this.textFwTargets[i3 + 2] + this.textFwDrift[i3 + 2] * e;
         lifeArr[i] = Math.max(0, Math.pow(1 - fp, 1.35));
-      }
-      // Subtle crisp breathing size
-      if (u >= expandDur) {
-        sizeArr[i] = (2.3 + 0.42 * Math.sin(t * 4.5 + ph)) * (u > expandDur + holdDur ? 0.85 : 1.0);
+        sizeArr[i] = 4.2 * (1 - fp * 0.35);
       }
     }
 

@@ -318,4 +318,13 @@ export class ChristmasAudio {
       this.playNote(f, 0.055, 0.48, i * 0.042);
     });
   }
+
+  // Sweeping romantic ascending harp shimmer as sky fireworks swirl into the blessing text
+  playSkyConvergence() {
+    if (!this.enabled || !this.ctx) return;
+    const notes = [NOTE_FREQ.C5, NOTE_FREQ.E5, NOTE_FREQ.G5, NOTE_FREQ.B5, NOTE_FREQ.C6, NOTE_FREQ.E6, NOTE_FREQ.G6];
+    notes.forEach((f, i) => {
+      this.playNote(f, 0.075 - i * 0.004, 2.4, i * 0.09);
+    });
+  }
 }

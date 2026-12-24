@@ -154,6 +154,11 @@ body {
   flex-direction: column;
   gap: 5px;
   text-shadow: 0 2px 24px rgba(0, 0, 0, 0.65);
+  transition: opacity 0.8s ease;
+}
+
+body.sky-show-active .title-block {
+  opacity: 0.14;
 }
 
 .title-en {
