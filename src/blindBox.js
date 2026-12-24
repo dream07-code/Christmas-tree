@@ -11,12 +11,14 @@ const RARITY_META = {
   SSR: { label: '隐藏款 · SSR', color: '#ff9ee8', weight: 7 },
 };
 
-// 10 crisp hand-crafted holiday vector collectibles
+// Individual per-gift drop rates sum to exactly 100.0% for authentic blind-box odds!
+// (N total: 50% | R total: 38.5% | SR total: 10% | Hidden SSR: 1.5%)
 export const HOLIDAY_GIFTS = [
   {
     id: 'apple',
     name: '丝带平安果',
     rarity: 'N',
+    rate: 20.0,
     blessing: '脆甜红润的平安果，愿你往后岁岁皆平安。',
     svg: `<svg viewBox="0 0 120 120" fill="none">
       <defs><radialGradient id="ap" cx="35%" cy="32%" r="70%"><stop offset="0%" stop-color="#ff6b7d"/><stop offset="60%" stop-color="#d41e36"/><stop offset="100%" stop-color="#7c0d1e"/></radialGradient></defs>
@@ -32,6 +34,7 @@ export const HOLIDAY_GIFTS = [
     id: 'gingerbread',
     name: '肉桂姜饼人',
     rarity: 'N',
+    rate: 16.0,
     blessing: '刚出炉的肉桂甜香，愿你每天都被温柔填满。',
     svg: `<svg viewBox="0 0 120 120" fill="none">
       <path d="M60 20a18 18 0 1 1 0 36 18 18 0 0 1 0-36Z" fill="#c98042"/>
@@ -46,6 +49,7 @@ export const HOLIDAY_GIFTS = [
     id: 'stocking',
     name: '绒毛圣诞袜',
     rarity: 'N',
+    rate: 14.0,
     blessing: '鼓鼓囊囊装满好运，今晚的惊喜已经悄悄送达。',
     svg: `<svg viewBox="0 0 120 120" fill="none">
       <path d="M44 26 L78 26 L78 68 C78 78 96 76 98 89 C100 101 84 106 66 102 C48 98 42 86 44 68 Z" fill="#c92238"/>
@@ -59,6 +63,7 @@ export const HOLIDAY_GIFTS = [
     id: 'reindeer',
     name: '红鼻驯鹿公仔',
     rarity: 'R',
+    rate: 12.0,
     blessing: '毛茸茸的小驯鹿，会把一整年的快乐都驮给你。',
     svg: `<svg viewBox="0 0 120 120" fill="none">
       <path d="M38 36 L26 16 M32 26 L20 26 M35 28 L38 14" stroke="#8a5a36" stroke-width="5" stroke-linecap="round"/>
@@ -77,6 +82,7 @@ export const HOLIDAY_GIFTS = [
     id: 'cocoa',
     name: '热可可棉花糖',
     rarity: 'R',
+    rate: 10.0,
     blessing: '捧在手心的温暖甜饮，愿你这个冬天不被寒风吹冷。',
     svg: `<svg viewBox="0 0 120 120" fill="none">
       <path d="M46 24 Q42 16 48 10 M60 22 Q56 14 62 8 M74 24 Q70 16 76 10" stroke="rgba(255,244,224,0.65)" stroke-width="3" stroke-linecap="round" fill="none"/>
@@ -94,6 +100,7 @@ export const HOLIDAY_GIFTS = [
     id: 'wreath',
     name: '冬青金铃花环',
     rarity: 'R',
+    rate: 9.0,
     blessing: '松针与金铃编织的小花环，把好运牢牢挂在门前。',
     svg: `<svg viewBox="0 0 120 120" fill="none">
       <circle cx="60" cy="60" r="32" stroke="#1e6b45" stroke-width="18"/>
@@ -111,6 +118,7 @@ export const HOLIDAY_GIFTS = [
     id: 'snowman',
     name: '红围巾小雪人',
     rarity: 'R',
+    rate: 7.5,
     blessing: '乖巧可爱的小雪人，陪你数过每一个闪烁的平安夜。',
     svg: `<svg viewBox="0 0 120 120" fill="none">
       <circle cx="60" cy="78" r="26" fill="#f0f6fc"/>
@@ -128,6 +136,7 @@ export const HOLIDAY_GIFTS = [
     id: 'snowglobe',
     name: '水晶飘雪球',
     rarity: 'SR',
+    rate: 6.0,
     blessing: '轻轻一摇就漫天落雪，愿你心底永远藏着一座童话小镇。',
     svg: `<svg viewBox="0 0 120 120" fill="none">
       <defs><radialGradient id="sg" cx="35%" cy="28%" r="70%"><stop offset="0%" stop-color="#9ad8ff"/><stop offset="65%" stop-color="#2c598c"/><stop offset="100%" stop-color="#142947"/></radialGradient></defs>
@@ -147,6 +156,7 @@ export const HOLIDAY_GIFTS = [
     id: 'musicbox',
     name: '星光八音盒',
     rarity: 'SR',
+    rate: 4.0,
     blessing: '拧动金色发条，让《平安夜》的旋律陪你温柔入眠。',
     svg: `<svg viewBox="0 0 120 120" fill="none">
       <rect x="24" y="54" width="72" height="44" rx="8" fill="#7c1d2e" stroke="#f4cf82" stroke-width="3"/>
@@ -161,6 +171,7 @@ export const HOLIDAY_GIFTS = [
     id: 'aurorastar',
     name: '极光许愿星',
     rarity: 'SSR',
+    rate: 1.5,
     blessing: '万中无一的隐藏款星河至宝！愿你今夜所求皆如愿以偿。',
     svg: `<svg viewBox="0 0 120 120" fill="none">
       <defs><linearGradient id="ssr" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ff9ee8"/><stop offset="50%" stop-color="#ffe89e"/><stop offset="100%" stop-color="#7ceeff"/></linearGradient></defs>
@@ -237,15 +248,14 @@ export class BlindBoxController {
   }
 
   _pickGift() {
-    // Slightly boost uncollected gifts so players joyfully discover new surprises!
-    const pool = [];
+    // True weighted random draw strictly matching each gift's individual published drop rate
+    const total = HOLIDAY_GIFTS.reduce((sum, g) => sum + g.rate, 0);
+    let r = Math.random() * total;
     for (const g of HOLIDAY_GIFTS) {
-      const meta = RARITY_META[g.rarity];
-      const isNew = !this.collected.includes(g.id);
-      const w = meta.weight * (isNew ? 2.1 : 1.0);
-      for (let i = 0; i < Math.round(w); i++) pool.push(g);
+      r -= g.rate;
+      if (r <= 0) return g;
     }
-    return pool[Math.floor(Math.random() * pool.length)];
+    return HOLIDAY_GIFTS[0];
   }
 
   _bindEvents() {
@@ -362,7 +372,7 @@ export class BlindBoxController {
       if (this.state !== 'revealed') return;
       this.boxWrap.classList.add('hidden');
       this.giftArtEl.innerHTML = gift.svg;
-      this.rarityEl.textContent = `${meta.label}${isNew ? ' · 新解锁' : ''}`;
+      this.rarityEl.textContent = `${meta.label} · 爆率 ${gift.rate}%${isNew ? ' · 新解锁' : ''}`;
       this.rarityEl.style.color = meta.color;
       this.rarityEl.style.borderColor = meta.color;
       this.rarityEl.classList.toggle('is-ssr', gift.rarity === 'SSR');
@@ -394,8 +404,8 @@ export class BlindBoxController {
       const cell = document.createElement('div');
       cell.className = `album-cell${owned ? ' owned' : ' locked'}${g.rarity === 'SSR' ? ' is-ssr' : ''}`;
       cell.innerHTML = owned
-        ? `<div class="album-art">${g.svg}</div><div class="album-name">${g.name}</div><div class="album-rarity" style="color:${RARITY_META[g.rarity].color}">${g.rarity}</div>`
-        : `<div class="album-silhouette">?</div><div class="album-name">待解锁</div><div class="album-rarity">${g.rarity}</div>`;
+        ? `<div class="album-art">${g.svg}</div><div class="album-name">${g.name}</div><div class="album-rarity" style="color:${RARITY_META[g.rarity].color}">${g.rarity} · ${g.rate}%</div>`
+        : `<div class="album-silhouette">?</div><div class="album-name">待解锁</div><div class="album-rarity">${g.rarity} · ${g.rate}%</div>`;
       this.albumGrid.appendChild(cell);
     }
     this.albumModal.classList.remove('hidden');
