@@ -230,4 +230,32 @@ export class ChristmasAudio {
     const pick = sparkle[Math.floor(Math.random() * sparkle.length)];
     this.playNote(pick, 0.045, 0.9, 0.04 + Math.random() * 0.08);
   }
+
+  // Playful joyful bell pop when unwrapping a gift box
+  playGiftOpen() {
+    if (!this.enabled || !this.ctx) return;
+    const notes = [NOTE_FREQ.E5, NOTE_FREQ.G5, NOTE_FREQ.B5, NOTE_FREQ.E6];
+    notes.forEach((f, i) => this.playNote(f, 0.085, 1.4, i * 0.055));
+  }
+
+  // Majestic shimmering celestial chord when clicking the top Bethlehem star
+  playStarBlessing() {
+    if (!this.enabled || !this.ctx) return;
+    const chord = [NOTE_FREQ.C5, NOTE_FREQ.E5, NOTE_FREQ.G5, NOTE_FREQ.C6, NOTE_FREQ.E6, NOTE_FREQ.G6];
+    chord.forEach((f, i) => this.playNote(f, 0.085 - i * 0.008, 2.8, i * 0.04));
+  }
+
+  // Dreamy cosmic pulse for galaxy supernova & vortex turbo surge
+  playPulseBurst() {
+    if (!this.enabled || !this.ctx) return;
+    const notes = [NOTE_FREQ.D5, NOTE_FREQ.F5, NOTE_FREQ.A5, NOTE_FREQ.D6];
+    notes.forEach((f, i) => this.playNote(f, 0.075, 1.9, i * 0.045));
+  }
+
+  // Soft sparkling bell rustle when shaking snow off the realistic spruce
+  playSnowShake() {
+    if (!this.enabled || !this.ctx) return;
+    const bells = [NOTE_FREQ.G5, NOTE_FREQ.B5, NOTE_FREQ.D6, NOTE_FREQ.G6];
+    bells.forEach((f, i) => this.playNote(f, 0.048, 1.1, i * 0.065 + Math.random() * 0.02));
+  }
 }

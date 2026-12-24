@@ -31,6 +31,34 @@ const wishListEl = document.getElementById('wish-list');
 const modeButtons = Array.from(document.querySelectorAll('.dock-btn[data-mode]'));
 const swatchButtons = Array.from(document.querySelectorAll('.swatch[data-theme]'));
 
+const SCENE_HINTS = {
+  tree: '点击礼物拆祝福 · 点击树顶星降星雨 · 点击树身点亮光波 · 双击夜空放烟花',
+  realistic: '点击雪杉轻摇落雪 · 点击礼物拆祝福 · 点击星星点亮全树 · 双击夜空放烟花',
+  galaxy: '点击星云引爆超新星 · 移动鼠标拖出星尘 · 点击核心星发脉冲 · 双击夜空放烟花',
+  spiral: '点击旋涡加速升腾 · 移动鼠标留星轨 · 点击核心星降星雨 · 双击夜空放烟花',
+};
+
+const GIFT_BLESSINGS = [
+  '愿你岁岁平安，所有心愿都悄悄发芽',
+  '把好运打包进礼盒：健康、顺遂与好心情',
+  '圣诞夜的小惊喜：愿你被世界温柔以待',
+  '愿来年每一程都有星光引路，微风不燥',
+  '拆开一份温暖：愿你所念之人皆在身旁',
+  '愿新的一年钱包鼓鼓、笑容常在、万事胜意',
+  '平安喜乐不止今晚，而是往后每一个日夜',
+  '你值得世间所有闪闪发光的美好',
+];
+
+let hintTimer = null;
+function showSceneHint(mode) {
+  gestureHintEl.textContent = SCENE_HINTS[mode] || SCENE_HINTS.tree;
+  gestureHintEl.classList.remove('dimmed');
+  if (hintTimer) clearTimeout(hintTimer);
+  hintTimer = setTimeout(() => {
+    gestureHintEl.classList.add('dimmed');
+  }, 5500);
+}
+
 let toastTimer = null;
 function showToast(text, duration = 3200) {
   wishToastEl.textContent = text;
@@ -118,6 +146,24 @@ const treeScene = new ChristmasTreeScene(canvas, {
     audio.playWishBloom();
     showToast(`✦ 心愿已化作星光：「${text}」`, 4200);
   },
+  onGiftOpen(idx) {
+    audio.playGiftOpen();
+    const msg = GIFT_BLESSINGS[idx % GIFT_BLESSINGS.length];
+    showToast(`🎁 ${msg}`, 4000);
+  },
+  onStarBlessing() {
+    audio.playStarBlessing();
+    showToast('✦ 伯利恒星光庇佑 · 愿你星途璀璨', 3400);
+  },
+  onSnowShake() {
+    audio.playSnowShake();
+    showToast('❄ 轻摇雪杉，抖落一阵冬日初雪', 2400);
+  },
+  onScenePulse(mode) {
+    audio.playPulseBurst();
+    if (mode === 'galaxy') showToast('✦ 超新星脉冲已绽放', 2000);
+    else if (mode === 'spiral') showToast('✦ 星光旋涡正在加速升腾', 2000);
+  },
 });
 
 // Apply initial theme & restore saved wishes silently as orbiting stars
@@ -151,14 +197,21 @@ modeButtons.forEach((btn) => {
     const mode = btn.dataset.mode;
     modeButtons.forEach((b) => b.classList.toggle('active', b === btn));
     treeScene.setMode(mode);
-    gestureHintEl.classList.add('dimmed');
+    showSceneHint(mode);
     if (mode === 'realistic') {
-      showToast('✦ 已切换至写实雪杉模式', 2000);
+      showToast('✦ 已切换至写实雪杉模式 · 点树身可摇雪', 2400);
     } else if (mode === 'tree') {
       showToast('✦ 已切换至星光粒子模式', 1800);
+    } else if (mode === 'galaxy') {
+      showToast('✦ 星云绽放 · 点任意处引爆超新星', 2400);
+    } else if (mode === 'spiral') {
+      showToast('✦ 星光旋涡 · 点旋涡可加速升腾', 2400);
     }
   });
 });
+
+// Show initial contextual hint cleanly
+showSceneHint('tree');
 
 // Theme swatch controls
 swatchButtons.forEach((btn) => {

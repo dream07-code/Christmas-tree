@@ -123,13 +123,22 @@ export class ChristmasTreeScene {
     this.morphGalaxy = 0;
     this.morphSpiral = 0;
 
-    // Interactive shockwave state
+    // Interactive shockwave & scene-specific kinetic physics state
     this.waveActive = false;
     this.wavePos = -0.5;
     this.waveIntensity = 0;
     this.rippleRadius = 0;
     this.rippleIntensity = 0;
     this.sparkleBoost = 0;
+    this.treeShakeVel = 0;
+    this.treeShakeAngle = 0;
+    this.vortexBoost = 0;
+    this.galaxySpinBoost = 0;
+    this.vortexTimeOffset = 0;
+    this.galaxyTimeOffset = 0;
+    this.lastTrailAt = 0;
+    this.giftBounce = [];
+    this.blessingIndex = 0;
 
     // Pointer / wind / auto-rotate tracking
     this.pointerDownPos = new THREE.Vector2();
@@ -983,8 +992,9 @@ export class ChristmasTreeScene {
 
       unit.position.set(Math.cos(s.a) * s.r, 0, Math.sin(s.a) * s.r);
       unit.rotation.y = s.rot;
+      unit.userData.giftIndex = i;
       this.giftsGroup.add(unit);
-      this.giftItems.push({ boxMat, ribMat, idx: i % 4 });
+      this.giftItems.push({ unit, boxMat, ribMat, idx: i % 4, bounce: 0, bounceVel: 0, rotVel: 0 });
     });
 
     this._applyGiftColors(this.currentTheme);
@@ -1476,6 +1486,188 @@ export class ChristmasTreeScene {
     return out.toDataURL('image/png');
   }
 
+  triggerStarBlessing() {
+    this.sparkleBoost = 1.6;
+    this.triggerRipple({ silent: true });
+
+    // Radiant golden halo burst + cascading starlight shower raining downward around the tree
+    const starOrigin = this.starGroup.position.clone();
+    const palette = [this.currentTheme.star, this.currentTheme.warm, this.currentTheme.accent, '#ffffff'];
+    for (let i = 0; i < 160; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 0.25 + Math.random() * 1.4;
+      const speed = 1.6 + Math.random() * 3.8;
+      const col = new THREE.Color(palette[i % palette.length]).multiplyScalar(1.32);
+      this._spawnSpark(
+        starOrigin.x + Math.cos(a) * r * 0.25,
+        starOrigin.y,
+        starOrigin.z + Math.sin(a) * r * 0.25,
+        Math.cos(a) * speed,
+        1.2 + Math.random() * 2.4,
+        Math.sin(a) * speed,
+        col,
+        4.2 + Math.random() * 2.2,
+        2.1 + Math.random() * 1.1,
+        2.25
+      );
+    }
+
+    if (this.callbacks.onStarBlessing) this.callbacks.onStarBlessing();
+  }
+
+  triggerGiftSurprise(giftItem) {
+    // Playful spring hop & spin on the clicked gift box + confetti fountain!
+    giftItem.bounceVel = 4.6;
+    giftItem.rotVel = (Math.random() > 0.5 ? 1 : -1) * 5.2;
+
+    const worldPos = new THREE.Vector3();
+    giftItem.unit.getWorldPosition(worldPos);
+    worldPos.y += 0.65;
+
+    const palette = this.currentTheme.fireworks.map((h) => new THREE.Color(h).multiplyScalar(1.35));
+    for (let i = 0; i < 72; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spread = 1.2 + Math.random() * 2.4;
+      const col = palette[i % palette.length];
+      this._spawnSpark(
+        worldPos.x,
+        worldPos.y,
+        worldPos.z,
+        Math.cos(a) * spread,
+        3.2 + Math.random() * 3.6,
+        Math.sin(a) * spread,
+        col,
+        3.4 + Math.random() * 1.8,
+        1.3 + Math.random() * 0.6,
+        4.2
+      );
+    }
+
+    if (this.callbacks.onGiftOpen) this.callbacks.onGiftOpen(this.blessingIndex++);
+  }
+
+  triggerRealisticSnowShake(hitPoint) {
+    // Gentle spring-damped branch shake + soft falling snow puffs released from boughs
+    this.treeShakeVel += (Math.random() > 0.5 ? 1 : -1) * 0.24;
+    this.triggerRipple({ silent: true });
+
+    const snowCol = new THREE.Color('#f4f9ff').multiplyScalar(1.1);
+    const warmCol = new THREE.Color(this.currentTheme.warm).multiplyScalar(1.25);
+    const base = hitPoint ? hitPoint.clone() : new THREE.Vector3(0, 4.5, 0);
+
+    for (let i = 0; i < 95; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 0.6 + Math.random() * 2.9;
+      const y = 1.8 + Math.random() * 6.0;
+      const col = i % 5 === 0 ? warmCol : snowCol;
+      this._spawnSpark(
+        Math.cos(a) * r + (base.x * 0.15),
+        y,
+        Math.sin(a) * r + (base.z * 0.15),
+        (Math.random() - 0.5) * 1.1 + Math.cos(a) * 0.6,
+        -0.4 + Math.random() * 0.9,
+        (Math.random() - 0.5) * 1.1 + Math.sin(a) * 0.6,
+        col,
+        2.8 + Math.random() * 2.4,
+        1.9 + Math.random() * 1.2,
+        1.45
+      );
+    }
+
+    if (this.callbacks.onSnowShake) this.callbacks.onSnowShake();
+  }
+
+  triggerGalaxyPulse(point) {
+    this.galaxySpinBoost = 2.4;
+    this.sparkleBoost = 1.25;
+    this.rippleRadius = 0.6;
+    this.rippleIntensity = 1.15;
+
+    const palette = this.currentTheme.fireworks.map((h) => new THREE.Color(h).multiplyScalar(1.38));
+    for (let i = 0; i < 120; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      const speed = 2.4 + Math.random() * 4.4;
+      this._spawnSpark(
+        point.x,
+        point.y,
+        point.z,
+        Math.sin(phi) * Math.cos(theta) * speed,
+        Math.cos(phi) * speed,
+        Math.sin(phi) * Math.sin(theta) * speed,
+        palette[i % palette.length],
+        3.8 + Math.random() * 2.0,
+        1.5 + Math.random() * 0.8,
+        0.55
+      );
+    }
+
+    if (this.callbacks.onScenePulse) this.callbacks.onScenePulse('galaxy');
+  }
+
+  triggerVortexSurge() {
+    this.vortexBoost = 3.2;
+    this.sparkleBoost = 1.35;
+    this.triggerRipple({ silent: true });
+
+    // Shoot 3 glowing rising sparks spiraling right up the vortex column
+    const colA = new THREE.Color(this.currentTheme.ribbonA).multiplyScalar(1.35);
+    const colB = new THREE.Color(this.currentTheme.accent).multiplyScalar(1.35);
+    for (let i = 0; i < 96; i++) {
+      const u = i / 96;
+      const a = u * Math.PI * 6;
+      const r = 0.8 + Math.sin(u * Math.PI) * 3.1;
+      const y = 0.5 + u * 8.4;
+      this._spawnSpark(
+        Math.cos(a) * r,
+        y,
+        Math.sin(a) * r,
+        -Math.sin(a) * 2.2,
+        2.6 + Math.random() * 1.4,
+        Math.cos(a) * 2.2,
+        i % 2 === 0 ? colA : colB,
+        3.6 + Math.random() * 1.8,
+        1.25 + Math.random() * 0.6,
+        -0.3
+      );
+    }
+
+    if (this.callbacks.onScenePulse) this.callbacks.onScenePulse('spiral');
+  }
+
+  _spawnCursorTrail(ndcX, ndcY) {
+    const now = performance.now();
+    if (now - this.lastTrailAt < 34) return;
+    this.lastTrailAt = now;
+
+    // Project cursor cleanly onto a virtual mid-plane facing the camera
+    this.raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.camera);
+    const planeDist = this.camera.position.distanceTo(this.controls.target) * 0.92;
+    const pt = new THREE.Vector3();
+    this.raycaster.ray.at(planeDist, pt);
+
+    const palette = this.mode === 'galaxy'
+      ? this.currentTheme.fireworks
+      : [this.currentTheme.warm, this.currentTheme.ribbonA, this.currentTheme.accent];
+    const col = new THREE.Color(palette[Math.floor(Math.random() * palette.length)]).multiplyScalar(1.18);
+
+    const count = this.mode === 'galaxy' || this.mode === 'spiral' ? 2 : 1;
+    for (let i = 0; i < count; i++) {
+      this._spawnSpark(
+        pt.x + (Math.random() - 0.5) * 0.25,
+        pt.y + (Math.random() - 0.5) * 0.25,
+        pt.z + (Math.random() - 0.5) * 0.25,
+        (Math.random() - 0.5) * 0.6,
+        (this.mode === 'spiral' ? 0.9 : 0.25) + (Math.random() - 0.5) * 0.4,
+        (Math.random() - 0.5) * 0.6,
+        col,
+        2.5 + Math.random() * 1.3,
+        0.75 + Math.random() * 0.35,
+        this.mode === 'galaxy' ? 0.0 : -0.2
+      );
+    }
+  }
+
   _bindEvents() {
     this._onResize = () => {
       if (this.disposed) return;
@@ -1512,6 +1704,11 @@ export class ChristmasTreeScene {
       const nx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
       const ny = (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
       this.windTarget.set(nx * 0.85, ny * 0.25);
+
+      // Leave gentle interactive stardust trails across galaxy, spiral, and tree scenes
+      if (this.hasInteracted && !this.isRealistic) {
+        this._spawnCursorTrail(nx, -ny);
+      }
     };
 
     this._onPointerUp = (e) => {
@@ -1526,10 +1723,56 @@ export class ChristmasTreeScene {
       this.lastTapTime = now;
 
       this.raycaster.setFromCamera(this.pointerNDC, this.camera);
-      const hitTree = this.raycaster.intersectObject(this.hitCone, false).length > 0;
 
-      if (hitTree) {
+      // 1) Click the top Bethlehem star → Crown blessing starlight shower!
+      const starDist = this.raycaster.ray.distanceToPoint(this.starGroup.position);
+      if (starDist < 1.15) {
+        this.triggerStarBlessing();
+        return;
+      }
+
+      // 2) Click any gift box (available in tree, realistic, galaxy & spiral!)
+      if (this.giftsGroup.visible) {
+        const giftHits = this.raycaster.intersectObjects(this.giftsGroup.children, true);
+        if (giftHits.length > 0) {
+          let node = giftHits[0].object;
+          while (node && node.userData.giftIndex === undefined && node.parent) {
+            node = node.parent;
+          }
+          if (node && node.userData.giftIndex !== undefined) {
+            this.triggerGiftSurprise(this.giftItems[node.userData.giftIndex]);
+            return;
+          }
+        }
+      }
+
+      // 3) Scene-specific click interactions!
+      const treeHits = this.raycaster.intersectObject(this.hitCone, false);
+      if (this.mode === 'galaxy' && !isDoubleTap) {
+        const planeDist = this.camera.position.distanceTo(this.controls.target);
+        const pt = new THREE.Vector3();
+        this.raycaster.ray.at(planeDist * 0.9, pt);
+        this.triggerGalaxyPulse(pt);
+        return;
+      }
+      if (this.mode === 'spiral' && treeHits.length > 0) {
+        this.triggerVortexSurge();
+        return;
+      }
+      if (this.mode === 'realistic' && treeHits.length > 0) {
+        this.triggerRealisticSnowShake(treeHits[0].point);
+        return;
+      }
+      if (treeHits.length > 0) {
+        // Particle tree: upward shockwave + sparkling local burst at click point
         this.triggerRipple();
+        const pt = treeHits[0].point;
+        const col = new THREE.Color(this.currentTheme.warm).multiplyScalar(1.32);
+        for (let i = 0; i < 34; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = 0.8 + Math.random() * 2.2;
+          this._spawnSpark(pt.x, pt.y, pt.z, Math.cos(a) * sp, 0.8 + Math.random() * 1.8, Math.sin(a) * sp, col, 3.2, 0.95, 1.4);
+        }
       } else if (isDoubleTap) {
         this.launchFireworks(6);
       } else {
@@ -1663,6 +1906,37 @@ export class ChristmasTreeScene {
     this.fairyMat.uniforms.uMorphGalaxy.value = this.morphGalaxy;
     this.fairyMat.uniforms.uMorphSpiral.value = this.morphSpiral;
 
+    // Spring-damped kinetic animations for interactive gift boxes & realistic tree shake
+    for (const g of this.giftItems) {
+      if (g.bounce > 0.001 || Math.abs(g.bounceVel) > 0.01) {
+        g.bounceVel -= 26.0 * dt;
+        g.bounce += g.bounceVel * dt;
+        if (g.bounce <= 0) {
+          g.bounce = 0;
+          g.bounceVel = Math.abs(g.bounceVel) > 0.6 ? -g.bounceVel * 0.34 : 0;
+        }
+        g.unit.position.y = g.bounce;
+      }
+      if (Math.abs(g.rotVel) > 0.01) {
+        g.unit.rotation.y += g.rotVel * dt;
+        g.rotVel *= Math.pow(0.08, dt);
+      }
+    }
+
+    // Spring-damped gentle branch shake after clicking the realistic spruce
+    this.treeShakeVel -= this.treeShakeAngle * 28.0 * dt;
+    this.treeShakeVel *= Math.pow(0.08, dt);
+    this.treeShakeAngle += this.treeShakeVel * dt;
+
+    // Accumulate smooth speed boosts for Galaxy supernova & Vortex turbo surge
+    this.galaxySpinBoost *= Math.pow(0.18, dt);
+    this.vortexBoost *= Math.pow(0.22, dt);
+    this.galaxyTimeOffset += dt * this.galaxySpinBoost * 1.4;
+    this.vortexTimeOffset += dt * this.vortexBoost * 1.6;
+    this.treeMat.uniforms.uTime.value = t + (this.mode === 'galaxy' ? this.galaxyTimeOffset : this.mode === 'spiral' ? this.vortexTimeOffset : 0);
+    this.ribbonMat.uniforms.uTime.value = t + (this.mode === 'spiral' ? this.vortexTimeOffset : 0);
+    this.fairyMat.uniforms.uTime.value = t + (this.mode === 'spiral' ? this.vortexTimeOffset : 0);
+
     // Smooth gift & trunk visibility fade cleanly during full galaxy explosion
     if (!this.isRealistic) {
       const morphAmt = Math.max(this.morphGalaxy, this.morphSpiral);
@@ -1672,6 +1946,9 @@ export class ChristmasTreeScene {
       this.trunk.scale.setScalar(Math.max(0.001, solidFactor));
     } else {
       this.realisticTree.update(t, this.wavePos, this.waveIntensity);
+      if (Math.abs(this.treeShakeAngle) > 0.0005) {
+        this.realisticTree.group.rotation.z += this.treeShakeAngle;
+      }
     }
 
     // Shockwave ring travel
