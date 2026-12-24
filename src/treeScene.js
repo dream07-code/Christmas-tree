@@ -1829,10 +1829,11 @@ export class ChristmasTreeScene {
       ? [tokens]
       : [tokens.slice(0, Math.ceil(tokens.length / 2)), tokens.slice(Math.ceil(tokens.length / 2))];
 
-    // Lock auto-rotate cleanly so the edge-to-edge sky show stays perfectly framed
+    // Lock auto-rotate cleanly for the full sky show (scaled to token count so screenshot framing never drifts!)
+    const showHoldLock = Math.max(13.5, tokens.length * 0.22 + 12.2);
     this.controls.autoRotate = false;
-    this.lastInteractTime = this.elapsed + 10.0;
-    this.nextAmbientFirework = this.elapsed + 10.5;
+    this.lastInteractTime = this.elapsed + showHoldLock;
+    this.nextAmbientFirework = this.elapsed + showHoldLock + 0.5;
     if (this.callbacks.onSkyShowState) this.callbacks.onSkyShowState(true);
 
     // Compute exact visible sky width & height on the deep sky plane BEHIND the tree
@@ -2005,8 +2006,8 @@ export class ChristmasTreeScene {
     this.textFwAge += dt;
 
     const expandDur = 0.46;   // Fast authentic pyrotechnic outward burst straight into the glyph!
-    const holdDur = 4.4;      // Glowing shimmering hang-time slowly drooping with real gravity
-    const fadeDur = 2.0;      // Soft willow ember dissolve
+    const holdDur = 8.0;      // Extended screenshot-friendly hang time keeping strokes bright & crisp
+    const fadeDur = 2.4;      // Soft willow ember dissolve
     const shellLifetime = expandDur + holdDur + fadeDur;
 
     const posArr = this.textFwGeo.attributes.position.array;
@@ -2067,16 +2068,16 @@ export class ChristmasTreeScene {
           lifeArr[i] = Math.min(1.0, 0.65 + p * 0.45);
           sizeArr[i] = 6.2 - p * 1.1;
         } else if (localAge < expandDur + holdDur) {
-          // Authentic lingering pyrotechnic hang: gentle gravity droop + organic twinkle!
+          // Authentic lingering pyrotechnic hang: gentler drift so letters stay crisp for screenshots
           const h = (localAge - expandDur) / holdDur;
-          const droop = h * h * 1.45;
-          const expandMore = 1.0 + h * 0.08;
-          posArr[i3] = this.textFwCenter[i3] + this.textFwOffset[i3] * expandMore + this.textFwDrift[i3] * h * 0.55;
+          const droop = h * h * 0.72;
+          const expandMore = 1.0 + h * 0.045;
+          posArr[i3] = this.textFwCenter[i3] + this.textFwOffset[i3] * expandMore + this.textFwDrift[i3] * h * 0.36;
           posArr[i3 + 1] = this.textFwCenter[i3 + 1] + this.textFwOffset[i3 + 1] * expandMore + this.textFwDrift[i3 + 1] * droop;
-          posArr[i3 + 2] = this.textFwCenter[i3 + 2] + this.textFwOffset[i3 + 2] * expandMore + this.textFwDrift[i3 + 2] * h * 0.55;
+          posArr[i3 + 2] = this.textFwCenter[i3 + 2] + this.textFwOffset[i3 + 2] * expandMore + this.textFwDrift[i3 + 2] * h * 0.36;
 
-          const twinkle = 0.74 + 0.32 * Math.sin(t * 9.5 + ph * 2.0);
-          lifeArr[i] = Math.min(1.0, (1.0 - h * 0.22) * twinkle);
+          const twinkle = 0.78 + 0.28 * Math.sin(t * 8.5 + ph * 2.0);
+          lifeArr[i] = Math.min(1.0, (1.0 - h * 0.14) * twinkle);
           sizeArr[i] = 3.85 + 0.75 * Math.sin(t * 6.0 + ph);
 
           // Delicate trailing ember flakes falling off the giant burning strokes
@@ -2088,15 +2089,15 @@ export class ChristmasTreeScene {
             );
           }
         } else {
-          // Soft dying embers falling into darkness
+          // Soft dying embers falling into darkness (starts seamlessly from softened hold end offset)
           const fp = (localAge - expandDur - holdDur) / fadeDur;
           const totalH = 1.0 + fp * 0.65;
-          const droop = totalH * totalH * 1.65;
-          posArr[i3] = this.textFwCenter[i3] + this.textFwOffset[i3] * (1.08 + fp * 0.08) + this.textFwDrift[i3] * totalH * 0.72;
-          posArr[i3 + 1] = this.textFwCenter[i3 + 1] + this.textFwOffset[i3 + 1] * (1.08 + fp * 0.08) + this.textFwDrift[i3 + 1] * droop;
-          posArr[i3 + 2] = this.textFwCenter[i3 + 2] + this.textFwOffset[i3 + 2] * (1.08 + fp * 0.08) + this.textFwDrift[i3 + 2] * totalH * 0.72;
+          const droop = 0.72 + fp * 0.95;
+          posArr[i3] = this.textFwCenter[i3] + this.textFwOffset[i3] * (1.045 + fp * 0.08) + this.textFwDrift[i3] * (0.36 + fp * 0.4);
+          posArr[i3 + 1] = this.textFwCenter[i3 + 1] + this.textFwOffset[i3 + 1] * (1.045 + fp * 0.08) + this.textFwDrift[i3 + 1] * droop;
+          posArr[i3 + 2] = this.textFwCenter[i3 + 2] + this.textFwOffset[i3 + 2] * (1.045 + fp * 0.08) + this.textFwDrift[i3 + 2] * (0.36 + fp * 0.4);
 
-          lifeArr[i] = Math.max(0, Math.pow(1 - fp, 1.35) * 0.75);
+          lifeArr[i] = Math.max(0, Math.pow(1 - fp, 1.35) * 0.82);
           sizeArr[i] = 3.9 * (1 - fp * 0.35);
         }
       }
