@@ -1830,7 +1830,7 @@ export class ChristmasTreeScene {
       : [tokens.slice(0, Math.ceil(tokens.length / 2)), tokens.slice(Math.ceil(tokens.length / 2))];
 
     // Lock auto-rotate cleanly for the full sky show (scaled to token count so framing never drifts!)
-    const showHoldLock = Math.max(11.5, tokens.length * 0.22 + 10.2);
+    const showHoldLock = Math.max(6.2, tokens.length * 0.22 + 5.2);
     this.controls.autoRotate = false;
     this.lastInteractTime = this.elapsed + showHoldLock;
     this.nextAmbientFirework = this.elapsed + showHoldLock + 0.5;
@@ -2006,8 +2006,8 @@ export class ChristmasTreeScene {
     this.textFwAge += dt;
 
     const expandDur = 0.46;   // Fast authentic pyrotechnic outward burst straight into the glyph!
-    const holdDur = 6.5;      // Clean steady hold so the formed blessing is easy to admire & screenshot
-    const fadeDur = 2.0;      // Natural gravity scatter & fade once the hold finishes
+    const holdDur = 1.6;      // Brief crisp 1.6s still hold (1–2s) so the formed blessing reads cleanly
+    const fadeDur = 2.0;      // Normal natural scatter & fade once the hold finishes
     const shellLifetime = expandDur + holdDur + fadeDur;
 
     const posArr = this.textFwGeo.attributes.position.array;
@@ -2068,15 +2068,14 @@ export class ChristmasTreeScene {
           lifeArr[i] = Math.min(1.0, 0.65 + p * 0.45);
           sizeArr[i] = 6.2 - p * 1.1;
         } else if (localAge < expandDur + holdDur) {
-          // Hold phase: keep each glyph cleanly formed & twinkling with minimal organic breath
+          // Hold phase (1.6s): keep particles completely still in the exact formed glyph shape
           const h = (localAge - expandDur) / holdDur;
-          const shimmer = Math.sin(t * 2.2 + ph) * 0.035;
-          posArr[i3] = this.textFwCenter[i3] + this.textFwOffset[i3] + shimmer * 0.5;
-          posArr[i3 + 1] = this.textFwCenter[i3 + 1] + this.textFwOffset[i3 + 1] + shimmer;
+          posArr[i3] = this.textFwCenter[i3] + this.textFwOffset[i3];
+          posArr[i3 + 1] = this.textFwCenter[i3 + 1] + this.textFwOffset[i3 + 1];
           posArr[i3 + 2] = this.textFwCenter[i3 + 2] + this.textFwOffset[i3 + 2];
 
           const twinkle = 0.78 + 0.28 * Math.sin(t * 9.0 + ph * 2.0);
-          lifeArr[i] = Math.min(1.0, (1.0 - h * 0.08) * twinkle);
+          lifeArr[i] = Math.min(1.0, (1.0 - h * 0.06) * twinkle);
           sizeArr[i] = 3.85 + 0.75 * Math.sin(t * 6.0 + ph);
 
           // Delicate trailing ember flakes falling off the giant burning strokes
