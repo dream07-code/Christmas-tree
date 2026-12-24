@@ -152,6 +152,11 @@ modeButtons.forEach((btn) => {
     modeButtons.forEach((b) => b.classList.toggle('active', b === btn));
     treeScene.setMode(mode);
     gestureHintEl.classList.add('dimmed');
+    if (mode === 'realistic') {
+      showToast('✦ 已切换至写实雪杉模式', 2000);
+    } else if (mode === 'tree') {
+      showToast('✦ 已切换至星光粒子模式', 1800);
+    }
   });
 });
 

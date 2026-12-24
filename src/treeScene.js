@@ -5,6 +5,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { THEMES } from './themes.js';
+import { RealisticChristmasTree, createHolidayEnvironment } from './realisticTree.js';
 import {
   SKY_VERTEX_SHADER,
   SKY_FRAGMENT_SHADER,
@@ -178,6 +179,7 @@ export class ChristmasTreeScene {
     this._initStarTopper();
     this._initCrownFountain();
     this._initGiftBoxes();
+    this._initRealisticTree();
     this._initSnow();
     this._initFireworks();
     this._initHitTarget();
@@ -278,6 +280,10 @@ export class ChristmasTreeScene {
   }
 
   _initLights() {
+    // Procedural holiday env map gives metallic baubles & gold garlands crisp realistic reflections
+    this.scene.environment = createHolidayEnvironment(this.renderer);
+    this.scene.environmentIntensity = 0.72;
+
     this.ambientLight = new THREE.AmbientLight(0xb8c8e8, 0.52);
     this.scene.add(this.ambientLight);
 
@@ -395,6 +401,7 @@ export class ChristmasTreeScene {
     });
     const floor = new THREE.Mesh(floorGeo, this.floorMat);
     floor.position.y = 0;
+    this.mirrorFloor = floor;
     this.scene.add(floor);
   }
 
@@ -423,6 +430,7 @@ export class ChristmasTreeScene {
     });
     const baseHalo = new THREE.Mesh(baseRingGeo, this.baseHaloMat);
     baseHalo.position.y = 0.03;
+    this.baseHalo = baseHalo;
     this.scene.add(baseHalo);
   }
 
@@ -618,7 +626,8 @@ export class ChristmasTreeScene {
         uColorSnow: { value: this.colorsLive.snow.clone() },
       },
     });
-    this.scene.add(new THREE.Points(geo, this.ribbonMat));
+    this.ribbonPoints = new THREE.Points(geo, this.ribbonMat);
+    this.scene.add(this.ribbonPoints);
   }
 
   _initFairyStringLights() {
@@ -692,7 +701,8 @@ export class ChristmasTreeScene {
         uColorSnow: { value: this.colorsLive.snow.clone() },
       },
     });
-    this.scene.add(new THREE.Points(geo, this.fairyMat));
+    this.fairyPoints = new THREE.Points(geo, this.fairyMat);
+    this.scene.add(this.fairyPoints);
   }
 
   _initOrnaments() {
@@ -987,6 +997,12 @@ export class ChristmasTreeScene {
     });
   }
 
+  _initRealisticTree() {
+    this.realisticTree = new RealisticChristmasTree(this.currentTheme);
+    this.scene.add(this.realisticTree.group);
+    this.isRealistic = false;
+  }
+
   _initSnow() {
     const count = 1350;
     const pos = new Float32Array(count * 3);
@@ -1238,19 +1254,50 @@ export class ChristmasTreeScene {
   setMode(nextMode) {
     if (this.mode === nextMode) return;
     this.mode = nextMode;
+    this.isRealistic = nextMode === 'realistic';
     this.targetGalaxy = nextMode === 'galaxy' ? 1 : 0;
     this.targetSpiral = nextMode === 'spiral' ? 1 : 0;
     this.sparkleBoost = 1.0;
 
-    // Gentle camera nudge for Galaxy immersion
-    if (nextMode === 'galaxy') {
-      this.controls.autoRotateSpeed = 0.85;
-    } else if (nextMode === 'spiral') {
-      this.controls.autoRotateSpeed = 1.05;
+    // Toggle photorealistic spruce vs luminous particle layers cleanly
+    const showParticles = !this.isRealistic;
+    this.treePoints.visible = showParticles;
+    this.ribbonPoints.visible = showParticles;
+    this.fairyPoints.visible = showParticles;
+    this.ornamentGroup.visible = showParticles;
+    this.trunk.visible = showParticles;
+    this.mirrorFloor.visible = showParticles;
+    this.baseHalo.visible = showParticles;
+    this.realisticTree.group.visible = this.isRealistic;
+
+    // Subtle photographic bloom & brighter fill in Realistic mode
+    if (this.isRealistic) {
+      this.bloomPass.strength = 0.24;
+      this.bloomPass.threshold = 0.68;
+      this.ambientLight.intensity = 0.72;
+      this.keyLight.intensity = 1.95;
+      this.scene.environmentIntensity = 0.95;
+      this.controls.autoRotateSpeed = 0.45;
+      // Gently anchor gift ring flush onto the soft snow mound
+      this.giftsGroup.position.y = 0.05;
+      this.giftsGroup.scale.setScalar(1.0);
     } else {
-      this.controls.autoRotateSpeed = 0.62;
+      this.bloomPass.strength = 0.38;
+      this.bloomPass.threshold = 0.62;
+      this.ambientLight.intensity = 0.52;
+      this.keyLight.intensity = 1.55;
+      this.scene.environmentIntensity = 0.72;
+      this.giftsGroup.position.y = 0.0;
+      if (nextMode === 'galaxy') {
+        this.controls.autoRotateSpeed = 0.85;
+      } else if (nextMode === 'spiral') {
+        this.controls.autoRotateSpeed = 1.05;
+      } else {
+        this.controls.autoRotateSpeed = 0.62;
+      }
     }
 
+    if (this.isRealistic) this.triggerRipple({ silent: true });
     if (this.callbacks.onModeShift) this.callbacks.onModeShift(nextMode);
   }
 
@@ -1262,6 +1309,7 @@ export class ChristmasTreeScene {
     this.colorTargets = this._buildColorSet(theme);
     this._applyOrnamentColors(theme);
     this._applyGiftColors(theme);
+    if (this.realisticTree) this.realisticTree.applyTheme(theme);
     this.triggerRipple({ silent: true });
   }
 
@@ -1517,11 +1565,15 @@ export class ChristmasTreeScene {
     this.fairyMat.uniforms.uMorphSpiral.value = this.morphSpiral;
 
     // Smooth gift & trunk visibility fade cleanly during full galaxy explosion
-    const morphAmt = Math.max(this.morphGalaxy, this.morphSpiral);
-    const solidFactor = Math.max(0.0, 1.0 - morphAmt * 1.15);
-    this.giftsGroup.scale.setScalar(0.84 + solidFactor * 0.16);
-    this.trunk.visible = solidFactor > 0.04;
-    this.trunk.scale.setScalar(Math.max(0.001, solidFactor));
+    if (!this.isRealistic) {
+      const morphAmt = Math.max(this.morphGalaxy, this.morphSpiral);
+      const solidFactor = Math.max(0.0, 1.0 - morphAmt * 1.15);
+      this.giftsGroup.scale.setScalar(0.84 + solidFactor * 0.16);
+      this.trunk.visible = solidFactor > 0.04;
+      this.trunk.scale.setScalar(Math.max(0.001, solidFactor));
+    } else {
+      this.realisticTree.update(t, this.wavePos, this.waveIntensity);
+    }
 
     // Shockwave ring travel
     if (this.waveActive) {

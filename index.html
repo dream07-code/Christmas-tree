@@ -83,14 +83,22 @@
       <p id="gesture-hint" class="gesture-hint">拖拽旋转 · 滚轮缩放 · 点击树身点亮光波 · 双击夜空放烟花</p>
 
       <nav class="control-dock" aria-label="圣诞树互动控制">
-        <!-- Shape morph modes -->
+        <!-- Shape morph & style modes -->
         <div class="dock-group mode-group" role="group" aria-label="形态切换">
           <button class="dock-btn active" data-mode="tree">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8L12 2z" />
+              <circle cx="19" cy="18" r="1.2" />
+              <circle cx="5" cy="19" r="1" />
+            </svg>
+            <span>星光树</span>
+          </button>
+          <button class="dock-btn" data-mode="realistic">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 2L7 9h3l-4 6h4l-3 5h10l-3-5h4l-4-6h3L12 2z" />
               <line x1="12" y1="20" x2="12" y2="23" />
             </svg>
-            <span>圣诞树</span>
+            <span>写实树</span>
           </button>
           <button class="dock-btn" data-mode="galaxy">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
